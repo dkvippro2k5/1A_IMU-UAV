@@ -8,6 +8,7 @@
 | `insane_viewer/` | viewer of real vibration measurements from the INSANE dataset | `insane_viewer/export_insane.py` |
 | `compare_viewer/` | comparison of simulated and real vibration | `export_compare` |
 | `common_review/` | review of the common generator UAV-IMU-COMMON; stress-test trajectory | `common_review/analyze_common.py` |
+| `baseline_viewer/` | interactive baseline viewer: data ladder L0 → L4, advanced cases and COMMON; signal decomposition, B0/B1 and a low-pass sweep scored with the repository scorer | `baseline_viewer/export_baseline.py` (after `src.run_all`) |
 | `*.html` (top level) | standalone versions of the pages, open by double-click | `build_standalone.py` |
 
 Exported page data and the standalone `*.html` files are not committed (they contain NeuroBEM and INSANE data). This folder does not replace source code or work logs.

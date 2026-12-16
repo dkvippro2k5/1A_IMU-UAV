@@ -85,3 +85,35 @@ def test_report_writes_summary_and_case_figure(tmp_path):
     assert {p.name for p in written} == {"summary.md", "fig_time.png", "fig_psd.png", "fig_cases.png"}
     text = (out / "summary.md").read_text(encoding="utf-8")
     assert "| COMMON line |" in text and "| team medium |" in text
+
+
+def test_score_accepts_previous_interface_version(tmp_path):
+    """0.2.4 changed only the scoring of M2; files written as 0.2.3 are still scored."""
+    input_path, truth_path, output_path = _write_dataset(tmp_path, "0.2.3")
+    assert len(_score_one(input_path, truth_path, output_path, tmp_path)) == 2
+
+
+def test_zero_rotation_dataset_has_na_m2_and_b1_passes_the_gate(tmp_path):
+    """Hover-like COMMON dataset (true gyro = 0): M2 = n/a, the gate checks M3 only, so B1 is ranked."""
+    data, sub = tmp_path / "data", tmp_path / "sub"
+    _write_pair(data / "baseline", "line", 6000, 2000.0)
+    folder, n, fs = data / "baseline", 6000, 2000.0
+    t = np.arange(n) / fs
+    vib = 0.2 * np.sin(2 * np.pi * 300 * t)[:, None] * np.ones(3)
+    meta = json.dumps({"fs": fs, "seed": 5})
+    np.savez(folder / "hover_input.npz", t=t, gyro_meas=vib, acc_meas=vib + [0, 0, 9.81],
+             motor_speed=np.full((n, 4), 1000.0), meta=meta)
+    np.savez(folder / "hover_truth.npz", t=t, gyro_true=np.zeros((n, 3)),
+             acc_true=np.tile([0, 0, 9.81], (n, 1)), meta=meta)
+    run("b1", [data], sub, verbose=False)
+    rows, errors = score(sub, data, tmp_path / "scores.csv")
+    assert errors == []
+    by = {(r["dataset"], r["sensor"]): r for r in rows}
+    assert by[("baseline/hover", "gyro")]["M2_ms"] == "n/a"
+    assert by[("baseline/hover", "acc")]["M2_ms"] == "n/a"
+    assert by[("baseline/hover", "gyro")]["eligible"] == "yes"
+    assert isinstance(by[("baseline/line", "gyro")]["M2_ms"], float)
+    assert by[("BASELINE_AVERAGE", "gyro")]["eligible"] == "yes"
+    run("b0", [data], tmp_path / "sub0", verbose=False)
+    rows0, _ = score(tmp_path / "sub0", data, tmp_path / "s0.csv")
+    assert next(r for r in rows0 if r["dataset"] == "BASELINE_AVERAGE")["eligible"] == "no"

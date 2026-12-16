@@ -68,11 +68,19 @@ def summarise(rows_by_method: dict[str, list[dict]], sensor: str) -> dict:
                 continue
             acc[group_of(r["dataset"])].append(r)
         for g, rs in acc.items():
+            m2 = [float(r["M2_ms"]) for r in rs if r["M2_ms"] not in ("", "n/a")]
             out[g][method] = {"M1": np.mean([float(r["M1"]) for r in rs]),
-                              "M2": np.mean([float(r["M2_ms"]) for r in rs]),
+                              # mean over datasets where M2 is defined; None if n/a on all (interface 0.2.4)
+                              "M2": float(np.mean(m2)) if m2 else None, "M2_na": len(rs) - len(m2),
                               "M3": np.mean([float(r["M3_db"]) for r in rs]),
                               "eligible": sum(r["eligible"] == "yes" for r in rs), "n": len(rs)}
     return dict(sorted(out.items(), key=lambda kv: group_sort_key(kv[0])))
+
+
+def _m2_cell(stats: dict) -> str:
+    if stats["M2"] is None:
+        return "n/a"
+    return f"{stats['M2']:.2f}" + (f" ({stats['M2_na']} n/a)" if stats["M2_na"] else "")
 
 
 def gate_row(rows: list[dict]) -> dict | None:
@@ -88,7 +96,10 @@ def write_summary(rows_by_method: dict[str, list[dict]], out: Path) -> Path:
              "",
              "- Team data: mean over the 8 maneuvers of each case (4 tune + 4 eval). Levels: mean over the 8 maneuvers.",
              "- M1 lower is better; M2 is the delay in ms; M3 is residual vibration in dB (B0 = 0 dB, lower is better).",
-             "- *gate*: number of datasets with M2 ≤ 3 ms and M3 ≤ M3 of B1 (gyro only; the ranking rule uses COMMON datasets).",
+             "- M2 is n/a where the true motion is below 0.5 °/s (gyro) or 0.02 m/s² (accel) (interface 0.2.4); "
+             "the M2 mean is over the other datasets, and `(k n/a)` counts the excluded ones.",
+             "- *gate*: number of datasets with M3 ≤ M3 of B1 and, where M2 is defined, M2 ≤ 3 ms "
+             "(gyro only; the ranking rule uses COMMON datasets).",
              ""]
     methods = list(rows_by_method)
     for sensor in ("gyro", "acc"):
@@ -102,7 +113,7 @@ def write_summary(rows_by_method: dict[str, list[dict]], out: Path) -> Path:
         for g, per in s.items():
             cells = [g]
             cells += [f"{per[m]['M1']:.4f}" if m in per else "" for m in methods]
-            cells += [f"{per[m]['M2']:.2f}" if m in per else "" for m in methods]
+            cells += [_m2_cell(per[m]) if m in per else "" for m in methods]
             cells += [f"{per[m]['M3']:.1f}" if m in per else "" for m in methods]
             if sensor == "gyro":
                 cells += [f"{per[m]['eligible']}/{per[m]['n']}" if m in per else "" for m in methods]
@@ -116,8 +127,8 @@ def write_summary(rows_by_method: dict[str, list[dict]], out: Path) -> Path:
             m1 = f"{float(g['M1']):.4f}" if g["M1"] else ""
             lines.append(f"| {m} | {m1} | {g['eligible']} | {g['error']} |")
     lines += ["",
-              "Known open point: on COMMON `hover` and team `t3_vertical_osc` the true gyro is exactly zero, so gyro M2 "
-              "is undefined there; on COMMON `hover` no method passes the gate (see `src/evaluator/README.md`).", ""]
+              "M2 = n/a: on COMMON `hover` (gyro and accel) and team `t3_vertical_osc` (gyro) the true motion is zero, "
+              "so no delay can be measured; there the gate checks M3 only (interface 0.2.4).", ""]
     path = out / "summary.md"
     path.write_text("\n".join(lines), encoding="utf-8")
     return path

@@ -1,4 +1,4 @@
-"""Tests of the scoring metrics (src/evaluator/metrics.py) against interface 0.2.3 §5."""
+"""Tests of the scoring metrics (src/evaluator/metrics.py) against interface 0.2.4 §5."""
 import sys
 from pathlib import Path
 
@@ -75,3 +75,29 @@ def test_m2_of_a_known_filter_delay():
     sos = signal.butter(2, 100, fs=fs, output="sos")
     filtered = signal.sosfilt(sos, truth, axis=0, zi=signal.sosfilt_zi(sos)[:, :, None] * truth[0])[0]
     assert abs(compute_m2(filtered, truth, fs)["value"] - 2.23) < 0.05
+
+
+def test_m2_is_na_without_true_motion():
+    """Interface 0.2.4: with zero true motion every shift fits equally well, so M2 is n/a."""
+    from src.evaluator.metrics import M2_MIN_MOTION, compute_all_metrics
+    fs, n = 2000.0, 8000
+    t = np.arange(n) / fs
+    truth = np.zeros((n, 3))
+    meas = 0.05 * np.sin(2 * np.pi * 300 * t)[:, None] * np.ones(3)
+    assert compute_m2(meas, truth, fs, min_motion=M2_MIN_MOTION["gyro"])["value"] is None
+    m = compute_all_metrics(meas, truth, meas, fs, gyro=True)
+    assert m["M2"]["value"] is None and m["M1"]["value"] >= 0
+    # constant gravity is not motion for the accelerometer either
+    assert compute_all_metrics(meas + [0, 0, 9.81], truth + [0, 0, 9.81], meas, fs)["M2"]["value"] is None
+
+
+def test_m2_threshold_keeps_real_motion():
+    """1 deg/s of true motion is above the 0.5 deg/s threshold: M2 is measured as before."""
+    from src.evaluator.metrics import M2_MIN_MOTION
+    fs, n = 2000.0, 8000
+    t = np.arange(n) / fs
+    truth = np.deg2rad(1.0) * np.sqrt(2) * np.column_stack([np.sin(2 * np.pi * 2 * t + p) for p in (0, 1, 2)])
+    d = int(round(0.003 * fs))
+    delayed = np.vstack([np.repeat(truth[:1], d, axis=0), truth[:-d]])
+    m2 = compute_m2(delayed, truth, fs, min_motion=M2_MIN_MOTION["gyro"])["value"]
+    assert m2 is not None and abs(m2 - 3.0) < 0.15

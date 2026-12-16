@@ -26,6 +26,8 @@ REQUIRED_META = {"team", "method_name", "uses_rpm", "interface_version"}
 PROJECT_FILE = Path(__file__).resolve().parents[2] / "configs" / "project.yaml"
 # single source of truth, shared with the algorithm runner
 SUPPORTED_INTERFACE_VERSION = str(yaml.safe_load(PROJECT_FILE.read_text())["project"]["interface_version"])
+# Older versions whose output file format is identical (0.2.4 changed only the scoring of M2).
+ACCEPTED_INTERFACE_VERSIONS = {SUPPORTED_INTERFACE_VERSION, "0.2.3"}
 CSV_FIELDS = ["dataset", "team", "method", "sensor", "M0", "M0_x", "M0_y", "M0_z", "M1", "M2_ms",
               "M3_db", "eligible", "error"]
 
@@ -104,7 +106,7 @@ def _score_one(input_path: Path, truth_path: Path, output_path: Path,
         raise ValueError(f"{output_path.name}: meta.uses_rpm must be boolean")
     if not isinstance(output_meta["interface_version"], str):
         raise ValueError(f"{output_path.name}: meta.interface_version must be a string")
-    if output_meta["interface_version"] != SUPPORTED_INTERFACE_VERSION:
+    if output_meta["interface_version"] not in ACCEPTED_INTERFACE_VERSIONS:
         raise ValueError(f"{output_path.name}: unsupported interface_version "
                          f"{output_meta['interface_version']!r}; expected {SUPPORTED_INTERFACE_VERSION}")
 
@@ -146,15 +148,16 @@ def _score_one(input_path: Path, truth_path: Path, output_path: Path,
         b1 = butterworth_b1(measured, fs, sensor)
         b1_m3 = compute_all_metrics(b1, clean, measured, fs, gyro=(sensor == "gyro"))["M3"]["value"]
         eligible = None
+        m2 = m["M2"]["value"]           # None (n/a) when there is no true motion (interface 0.2.4)
         if sensor == "gyro":
-            eligible = (m["M2"]["value"] <= 3.0 + 1e-9 and
+            eligible = ((m2 is None or m2 <= 3.0 + 1e-9) and
                         m["M3"]["value"] <= b1_m3 + 1e-9)
         m0_axes = m["M0"]["per_axis"]
         rows.append({"dataset": label, "team": output_meta["team"],
                      "method": output_meta["method_name"], "sensor": sensor,
                      "M0": m["M0"]["value"], "M0_x": m0_axes[0], "M0_y": m0_axes[1], "M0_z": m0_axes[2],
                      "M1": m["M1"]["value"],
-                     "M2_ms": m["M2"]["value"], "M3_db": m["M3"]["value"],
+                     "M2_ms": "n/a" if m2 is None else m2, "M3_db": m["M3"]["value"],
                      "eligible": "yes" if eligible else "no" if eligible is False else "",
                      "error": ""})
     return rows
@@ -222,6 +225,10 @@ def score(submission: Path, data: Path, out_csv: Path) -> tuple[list[dict], list
     return rows, errors
 
 
+def _fmt_m2(value) -> str:
+    return value if isinstance(value, str) else f"{value:.4g} ms"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--submission", required=True, type=Path,
@@ -246,7 +253,7 @@ def main(argv=None) -> int:
             eligibility = f", eligible={row['eligible']}" if row["sensor"] == "gyro" else ""
             print(f"  {row['dataset']} {row['sensor']}: M0={row['M0']:.5g}, "
                   f"M0=({row['M0_x']:.4g}, {row['M0_y']:.4g}, {row['M0_z']:.4g}), "
-                  f"M1={row['M1']:.5g}, M2={row['M2_ms']:.4g} ms, "
+                  f"M1={row['M1']:.5g}, M2={_fmt_m2(row['M2_ms'])}, "
                   f"M3={row['M3_db']:.4g} dB{eligibility}")
         elif row["dataset"] == "BASELINE_AVERAGE":
             print(f"  baseline average gyro: M1={row['M1']:.5g}, eligible={row['eligible']}")

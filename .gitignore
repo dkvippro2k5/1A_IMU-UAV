@@ -39,4 +39,5 @@ artifacts/insane_viewer/data/
 artifacts/compare_viewer/data/
 artifacts/*_viewer.html
 artifacts/common_review/data/
+artifacts/baseline_viewer/data/
 artifacts/common_review.html

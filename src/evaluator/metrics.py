@@ -12,6 +12,9 @@ from scipy.signal import butter, sosfilt, sosfilt_zi, sosfiltfilt, welch
 
 LP80_ORDER = 4
 EDGE_S = 0.5      # seconds discarded at each end (filter start-up and LP80 edge effect)
+# Interface 0.2.4: M2 is undefined (n/a) when the true motion is too small for a delay to be measured.
+# RMS of LP80(true) after the edge cut and mean removal, pooled over the 3 axes, in SI units.
+M2_MIN_MOTION = {"gyro": np.deg2rad(0.5), "acc": 0.02}
 
 
 def _signals(*arrays: np.ndarray) -> tuple[np.ndarray, ...]:
@@ -28,7 +31,7 @@ def _signals(*arrays: np.ndarray) -> tuple[np.ndarray, ...]:
 
 
 def lowpass_error(error: np.ndarray, fs: float, cutoff_hz: float = 80.0) -> np.ndarray:
-    """LP80 of interface 0.2.3 §5: 4th-order Butterworth, 80 Hz, zero-phase (sosfiltfilt), whole recording.
+    """LP80 of interface 0.2.4 §5: 4th-order Butterworth, 80 Hz, zero-phase (sosfiltfilt), whole recording.
 
     Scoring only, never inside an algorithm. Zero-phase means LP80 itself adds no delay, so M2 measures
     the delay of the filter under test alone.
@@ -74,8 +77,14 @@ def _lag_error(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.sqrt(np.mean((a - b) ** 2)))
 
 
-def compute_m2(filtered: np.ndarray, truth: np.ndarray, fs: float) -> dict:
-    """Estimate delay over 0..20 ms on LP80 signals, with parabolic refinement."""
+def compute_m2(filtered: np.ndarray, truth: np.ndarray, fs: float, *,
+               min_motion: float | None = None) -> dict:
+    """Estimate delay over 0..20 ms on LP80 signals, with parabolic refinement.
+
+    With min_motion (interface 0.2.4), M2 is n/a (value None) when the RMS of LP80(true), after the edge cut
+    and mean removal and pooled over 3 axes, is below it:
+    without motion every shift fits equally well and the delay is not measurable.
+    """
     filtered, truth = _signals(filtered, truth)
     if fs <= 0:
         raise ValueError("fs must be positive")
@@ -86,6 +95,11 @@ def compute_m2(filtered: np.ndarray, truth: np.ndarray, fs: float) -> dict:
     if len(a) - 2 * skip <= int(np.floor(0.020 * fs)) + 1:
         raise ValueError("signal is too short: M2 needs 1 s plus the 20 ms search range")
     a, b = (a[skip:-skip], b[skip:-skip]) if skip else (a, b)
+    if min_motion is not None:
+        motion = float(np.sqrt(np.mean((b - np.mean(b, axis=0, keepdims=True)) ** 2)))
+        if motion < min_motion:
+            return {"value": None, "lag_samples": None, "integer_lag_samples": None,
+                    "true_motion_rms": motion, "reason": "true motion below the M2 threshold"}
     max_lag = int(np.floor(0.020 * fs))
     scores = []
     for lag in range(max_lag + 1):
@@ -156,6 +170,7 @@ def compute_all_metrics(filtered: np.ndarray, truth: np.ndarray,
     filtered, truth, measured = _signals(filtered, truth, measured)
     return {"M0": compute_m0(filtered, truth, fs, gyro=gyro),
             "M1": compute_m1(filtered, truth, fs, gyro=gyro),
-            "M2": compute_m2(filtered, truth, fs),
+            "M2": compute_m2(filtered, truth, fs,
+                             min_motion=M2_MIN_MOTION["gyro" if gyro else "acc"]),
             "M3": compute_m3(filtered, measured, fs)}
 

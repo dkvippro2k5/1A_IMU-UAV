@@ -2,7 +2,7 @@ project:
   name: "DSP Challenge"
   group_id: "Team-01"
   topic: "UAV IMU Vibration Suppression"
-  interface_version: "0.2.3"
+  interface_version: "0.2.4"
   data_format: "UAV-IMU-COMMON 1.0.0 (https://github.com/tktran05/UAV-IMU-COMMON, commit c470593)"
 
 runtime:

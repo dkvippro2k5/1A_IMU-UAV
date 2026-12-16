@@ -1,6 +1,6 @@
 # Interface Specification: UAV IMU Vibration Suppression
 
-**Interface version 0.2.3 (draft).** Items marked **[proposal]** are not yet agreed with the other teams.
+**Interface version 0.2.4.** Proposed to the other teams as the shared baseline on 2026-12-16 ([shared-baseline.md](shared-baseline.md)); items marked **[proposal]** become agreed unless a team objects.
 
 ## 1. Problem
 
@@ -63,7 +63,7 @@ Always true: `meas = true + vib + noise`.
 |---|---|---|---|
 | `gyro_filt` | (N, 3) | rad/s | same length and timestamps as `gyro_meas` |
 | `acc_filt` | (N, 3) | m/s² | same length and timestamps as `acc_meas` |
-| `meta` | JSON | | `team`, `method_name`, `uses_rpm`, `interface_version` |
+| `meta` | JSON | | `team`, `method_name`, `uses_rpm`, `interface_version` (`"0.2.4"`; `"0.2.3"` is also accepted, the file format is unchanged) |
 
 ## 4. Rules
 
@@ -71,7 +71,7 @@ Always true: `meas = true + vib + noise`.
 2. Read only the `_input.npz` file.
 3. The first 1 s (hover) may be used for calibration.
 4. With team data: tune parameters on `group = tune` only; one parameter set for all cases, unless the algorithm adapts on its own.
-5. **[proposal]** `motor_speed` is exact. Algorithms that use RPM should also report results with RPM delayed by 2 ms and 1 % noise.
+5. **[proposal]** `motor_speed` may be used; declare it with `uses_rpm = true`. All methods share one ranking on the data as given. Because `motor_speed` is exact, a method with `uses_rpm = true` also reports (not ranked) a run with degraded RPM: `rpm_d[n] = rpm[n − d] · (1 + 0.01 · w[n])`, d = round(0.002 · fs), the first d samples use `rpm[0]`, w standard Gaussian from `numpy.random.default_rng(0)`, one value per sample and motor.
 
 ## 5. Baseline and scoring
 
@@ -99,13 +99,17 @@ The order matters: applying LP80 after the cut creates edge errors at both ends 
 |---|---|---|
 | M0 | mean error | mean of e (step 1, without LP80), per axis, over the samples kept in step 3 |
 | **M1** | in-band error | M1 = √( (1/3N) · Σₙ Σ_{x,y,z} ẽ² ), where ẽ is e after steps 1–4 and N the remaining sample count: the RMS of an average axis |
-| **M2** | delay | τ ∈ 0–20 ms minimising RMS(LP80(filtered)(t) − LP80(true)(t − τ)); refined by parabolic fit |
+| **M2** | delay | τ ∈ 0–20 ms minimising RMS(LP80(filtered)(t) − LP80(true)(t − τ)); refined by parabolic fit. **n/a** when the true motion is too small (below) |
 | M3 | residual vibration | power ratio filtered / raw in the band 100 Hz – min(1000, 0.9·fs/2) Hz, 3 axes pooled, in dB |
+
+**M2 = n/a (0.2.4).** Compute M2 only if the RMS of LP80(true), after step 3 and mean removal, pooled over the 3 axes, is at least **0.5 °/s** (gyro) or **0.02 m/s²** (accel). Otherwise M2 = n/a (`"n/a"` in the CSV). Reason: with no true motion every shift τ fits equally well, so the value is arbitrary (on COMMON `hover`, B0 got 5.0 ms and B1 5.6 ms although B1's delay is 2.2 ms). Datasets without rotation have exactly zero true gyro motion; the smallest real motion in COMMON (`line`) is 6.3 °/s. Affected: COMMON `hover` (gyro and accel), team `t3_vertical_osc` (gyro).
 
 **Ranking [proposal]:** gyro M1 (lower is better), averaged over the baseline datasets, counting only methods that on every dataset meet both conditions:
 
-1. M2 ≤ 3 ms;
+1. M2 ≤ 3 ms, where M2 is defined (on an n/a dataset only condition 2 applies);
 2. M3 ≤ M3 of B1 on the same dataset, i.e. at least as much vibration suppression as B1.
+
+With 0.2.4, B1 passes on all four COMMON datasets and is ranked (mean M1 0.194 °/s); B0 fails on all four (M3 = 0 dB).
 
 - **The 3 ms threshold** is the delay of gyro B1 (2.23 ms at fs = 2 kHz) plus a margin, so every ranked method is at most slightly slower than B1.
 - **Why the M3 condition:** M1 alone does not reward vibration suppression. LP80 already removes most vibration from the error, while any causal filter adds lag error to the true motion. Without the condition, B0 (no filter) beats B1 on M1 for most datasets (gyro: COMMON `line` 0.084 vs 0.116 °/s, `demo` 0.084 vs 0.505 °/s). Gyro B1 reaches M3 ≈ −9 dB on COMMON and −13.5 to −18.3 dB on team data 0.3.0 (≈ −15.8 dB on average per case; `artifacts/results/summary.md`).
@@ -128,7 +132,8 @@ python -m src.evaluator.score --submission submissions/<team> --data <data folde
 
 ## 7. Versioning and compatibility
 
-- **Current version:** 0.2.3 (draft).
+- **Current version:** 0.2.4.
+- **0.2.3 → 0.2.4 (scoring rule, file format unchanged):** M2 = n/a when the true motion is below 0.5 °/s (gyro) or 0.02 m/s² (accel); the gate then checks M3 only on that dataset. Before, no method could be ranked because of COMMON `hover`. Rule 5 (RPM) made precise: one ranking, plus a degraded-RPM run for methods that use RPM. Outputs written as 0.2.3 are still accepted.
 - **0.2.2 → 0.2.3 (correction of the M1 step order):** LP80 is applied to the whole error before discarding the first and last 0.5 s, then the mean is subtracted. The rationale numbers in §5 were already computed in this order. M0 is now defined explicitly without LP80.
 - **0.2.1 → 0.2.2 (ranking rule, metrics unchanged):** a ranked method must also have M3 ≤ M3 of B1 on each dataset; M3 pools the 3 axes.
 - **0.2.0 → 0.2.1 (clarification, method unchanged):** M1 formula (3 axes pooled by mean power) and units; order of the scoring steps; rationale for the 3 ms threshold; accelerometer not ranked.

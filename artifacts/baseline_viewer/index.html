@@ -1,0 +1,413 @@
+<title>Baseline viewer: data ladder and filters</title>
+<style>
+/* VOICE work tool for the baseline review: answer "show me" questions live
+   IDEA pick a dataset (ladder rung, case, COMMON) -> see what it contains, what B0/B1 do, and why a fixed low-pass cannot win
+   COLOUR white, navy #0B4A8F accents (same as slides); measured/B0 blue #257DE0, filter orange #E0601C, truth = ink dashed
+   TYPE system UI font only (works offline) */
+:root{--bg:#f6f9fd;--panel:#fff;--ink:#13233A;--ink2:#3A4656;--mute:#5B6B7F;--rule:#dbe6f3;--navy:#0B4A8F;--card:#EAF3FD;--meas:#257DE0;--filt:#E0601C;--gate:#e3f4e3;--warn:#a86e00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+.wrap{max-width:1360px;margin:0 auto;padding:18px 24px 40px}
+h1{font-size:28px;margin:0;color:var(--navy);letter-spacing:-.01em}
+h2{font-size:16px;margin:0 0 2px;color:var(--navy)}
+.lede{color:var(--ink2);margin:4px 0 0;max-width:110ch}
+.bar{position:sticky;top:0;z-index:5;background:rgba(246,249,253,.96);backdrop-filter:blur(4px);border-bottom:1px solid var(--rule);margin:14px -24px 16px;padding:10px 24px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.grp>span.l{font-size:12px;color:var(--mute);margin-right:4px;text-transform:uppercase;letter-spacing:.04em}
+button.b{border:1px solid var(--rule);background:#fff;color:var(--ink);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+button.b:hover{border-color:var(--navy)}
+button.b.on{background:var(--navy);border-color:var(--navy);color:#fff}
+select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--rule);background:#fff}
+input[type=range]{width:170px;accent-color:var(--filt)}
+.fc{font-variant-numeric:tabular-nums;font-size:13px;min-width:72px;display:inline-block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.grid32{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media (max-width:980px){.grid2,.grid32{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:14px 16px}
+.note{font-size:12.5px;color:var(--mute);margin:2px 0 0}
+.hint{background:#fff7e6;border:1px solid #f3d9a4;color:#6b4a00;border-radius:10px;padding:8px 12px;margin-top:10px;font-size:13px;display:none}
+.hint.show{display:block}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12px}
+td.n,th.n{text-align:right}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13px;margin-top:8px}
+.kv b{font-weight:600;color:var(--ink2)}
+.fig{position:relative}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.h150{height:150px}.h300{height:300px}.h320{height:320px}.h260{height:260px}
+.small{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:6px}
+@media (max-width:980px){.small{grid-template-columns:1fr}}
+.keys{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
+.key{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2)}
+.key i{display:inline-block;width:20px;height:0;border-top:2.5px solid}
+.key i.d{border-top-style:dashed}
+.key i.sq{width:14px;height:10px;border:0;border-radius:2px}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--rule);box-shadow:0 4px 14px rgba(11,74,143,.12);border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.35;display:none;white-space:nowrap;z-index:3;font-variant-numeric:tabular-nums}
+.tip i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.yes{color:#0a7a0a;font-weight:600}.no{color:#b3261e;font-weight:600}
+.foot{margin-top:22px;font-size:12px;color:var(--mute)}
+code{font-family:Consolas,monospace;font-size:12.5px;background:var(--card);padding:0 4px;border-radius:4px}
+</style>
+
+<div class="wrap">
+  <h1>Baseline viewer: data ladder and filters</h1>
+  <p class="lede">Pick a dataset to see what it contains, what the two baselines do to it, and why a fixed low-pass cannot beat B1 under the ranking rule. Everything is computed from the real files (data 0.3.0, interface 0.2.4); scores come from the repository's scorer.</p>
+
+  <div class="bar">
+    <div class="grp"><span class="l">Data</span>
+      <button class="b" data-src="ladder">Ladder L0 → L4</button>
+      <button class="b" data-src="cases">Advanced cases</button>
+      <button class="b" data-src="common">COMMON</button>
+    </div>
+    <div class="grp" id="items"></div>
+    <div class="grp"><span class="l">Maneuver</span><select id="man"></select></div>
+    <div class="grp"><span class="l">Sensor</span>
+      <button class="b" data-sensor="gyro">Gyro x</button>
+      <button class="b" data-sensor="acc">Accel z</button>
+    </div>
+    <div class="grp"><span class="l">Filter</span>
+      <button class="b" data-method="b0">B0</button>
+      <button class="b" data-method="b1">B1</button>
+      <button class="b" data-method="custom">Low-pass</button>
+      <input type="range" id="fc" min="0" max="11" step="1"><span class="fc" id="fcl"></span>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2 id="addsTitle">What this level adds</h2>
+      <p class="note" id="addsText"></p>
+      <table id="addsTable"></table>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="card">
+      <div class="row"><h2 id="dsTitle">Dataset</h2><span class="note" id="dsKey"></span></div>
+      <div class="kv" id="dsInfo"></div>
+      <table id="scoreTable"></table>
+      <p class="note" id="scoreNote"></p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="row"><h2>Signal decomposition: measured = true + vibration + sensor residual</h2>
+      <div class="grp"><span class="l">Window</span>
+        <button class="b" data-zoom="0.1">0.1 s</button><button class="b" data-zoom="0.25">0.25 s</button>
+        <button class="b" data-zoom="0.5">0.5 s</button><button class="b" data-zoom="1">1 s</button>
+      </div></div>
+    <p class="note" id="decNote"></p>
+    <div class="small">
+      <div><div class="note"><b>True motion</b></div><div class="fig h150" id="d_true"></div></div>
+      <div><div class="note"><b>Vibration</b> (harmonics, broadband, resonance)</div><div class="fig h150" id="d_vib"></div></div>
+      <div><div class="note"><b>Sensor residual</b> = measured − true − vibration · <b>own scale</b></div><div class="fig h150" id="d_res"></div></div>
+      <div><div class="note"><b>Measured</b> (what the filter receives)</div><div class="fig h150" id="d_meas"></div></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Filter output in time</h2>
+      <p class="note" id="timeNote"></p>
+      <div class="keys"><span class="key"><i class="d" style="border-color:var(--ink)"></i>true</span><span class="key"><i style="border-color:var(--meas)"></i>measured (= B0)</span><span class="key"><i style="border-color:var(--filt)"></i><span id="filtKey">filter</span></span></div>
+      <div class="fig h300" id="c_time"></div>
+    </div>
+    <div class="card">
+      <h2>Spectrum (3 axes pooled, whole record)</h2>
+      <p class="note">Shaded: M1 band (0–80 Hz, where the true motion is) and M3 band (vibration, 100 Hz up). The filtered curve is measured × |H(f)|², exact for a linear filter.</p>
+      <div class="keys"><span class="key"><i class="d" style="border-color:var(--ink)"></i>true</span><span class="key"><i style="border-color:var(--meas)"></i>measured (= B0)</span><span class="key"><i style="border-color:var(--filt)"></i><span id="filtKey2">filter</span></span></div>
+      <div class="fig h300" id="c_psd"></div>
+    </div>
+  </div>
+
+  <div class="grid32">
+    <div class="card">
+      <div class="row"><h2>Spectrogram of measured gyro x</h2>
+        <label class="note"><input type="checkbox" id="orders" checked> motor speed × 1, 2, 3</label></div>
+      <p class="note" id="specNote"></p>
+      <div class="fig h320" id="c_spec"></div>
+    </div>
+    <div class="card">
+      <h2>Why a fixed low-pass cannot win (gyro)</h2>
+      <p class="note">Each dot: a 2nd-order Butterworth at one cut-off, scored on this dataset with the repository scorer. Green: passes the gate on this dataset (delay ≤ 3 ms and vibration ≤ B1).</p>
+      <div class="keys"><span class="key"><i class="sq" style="background:var(--filt)"></i>low-pass sweep</span><span class="key"><i class="sq" style="background:var(--meas)"></i>B0</span><span class="key"><i class="sq" style="background:var(--gate)"></i>gate region</span></div>
+      <div class="fig h260" id="c_trade"></div>
+      <div class="fig h150" id="c_m1" style="margin-top:8px"></div>
+      <p class="note" id="tradeNote"></p>
+    </div>
+  </div>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<script>
+const getJSON = async p => { if (window.__DATA && p in window.__DATA) return window.__DATA[p]; const r = await fetch(p); if (!r.ok) throw new Error(r.status); return r.json(); };
+const C = {ink:'#13233A', ink2:'#3A4656', mute:'#5B6B7F', grid:'#e6edf6', meas:'#257DE0', filt:'#E0601C', navy:'#0B4A8F', band1:'rgba(37,125,224,.07)', band3:'rgba(224,96,28,.07)', gate:'#e3f4e3'};
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const fmt = (v, d=3) => v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 100 ? v.toFixed(0) : Number(v.toPrecision(d)).toString());
+
+function dec(o){ const s = atob(o.b64), n = s.length >> 1, out = new Float32Array(n);
+  for (let i = 0; i < n; i++){ let v = s.charCodeAt(2*i) | (s.charCodeAt(2*i+1) << 8); if (v > 32767) v -= 65536; out[i] = v * o.scale; } return out; }
+function decU8(b){ const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+
+// 2nd-order Butterworth, bilinear with pre-warping (same as scipy butter(2, fc, fs)), state started at steady state
+function lowpass(x, fc, fs){ const K = Math.tan(Math.PI*fc/fs), n = 1/(1+Math.SQRT2*K+K*K);
+  const b0 = K*K*n, b1 = 2*b0, b2 = b0, a1 = 2*(K*K-1)*n, a2 = (1-Math.SQRT2*K+K*K)*n;
+  const y = new Float32Array(x.length); let z1 = x[0]*(b1-a1+b2-a2), z2 = x[0]*(b2-a2);
+  for (let i = 0; i < x.length; i++){ const v = b0*x[i]+z1; z1 = b1*x[i]-a1*v+z2; z2 = b2*x[i]-a2*v; y[i] = v; } return y; }
+const H2 = (f, fc, fs) => 1/(1+Math.pow(Math.tan(Math.PI*f/fs)/Math.tan(Math.PI*fc/fs), 4));
+
+const tickFmt = step => { const d = (String(Number(step.toPrecision(3))).split('.')[1] || '').length; return v => { const t = v.toFixed(d); return /^-0(.0+)?$/.test(t) ? t.slice(1) : t; }; };
+function niceTicks(lo, hi, n=5){ const span = hi-lo || 1, step0 = span/n, p = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1,2,2.5,5,10].map(m => m*p).find(s => s >= step0) || 10*p; const out = [];
+  for (let v = Math.ceil(lo/step)*step; v <= hi+1e-9*span; v += step) out.push(Math.abs(v) < 1e-12*span ? 0 : v); return out; }
+
+class Chart {
+  constructor(id){ this.el = document.getElementById(id); this.c = document.createElement('canvas'); this.el.appendChild(this.c);
+    this.tip = document.createElement('div'); this.tip.className = 'tip'; this.el.appendChild(this.tip);
+    new ResizeObserver(() => this.draw()).observe(this.el);
+    this.c.addEventListener('mousemove', e => { const r = this.c.getBoundingClientRect(); this.mx = e.clientX-r.left; this.my = e.clientY-r.top; this.draw(); });
+    this.c.addEventListener('mouseleave', () => { this.mx = null; this.tip.style.display = 'none'; this.draw(); }); }
+  set(spec){ this.spec = spec; this.draw(); }
+  draw(){ const s = this.spec; if (!s) return; const W = this.el.clientWidth, Hh = this.el.clientHeight, dpr = window.devicePixelRatio || 1;
+    this.c.width = W*dpr; this.c.height = Hh*dpr; const g = this.c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,Hh);
+    const m = {l: s.compact ? 46 : 58, r: 12, t: 8, b: s.compact ? 20 : 38}, pw = W-m.l-m.r, ph = Hh-m.t-m.b; if (pw < 20 || ph < 20) return;
+    const [x0,x1] = s.xlim, [y0,y1] = s.ylim, X = v => m.l+(v-x0)/(x1-x0)*pw, Y = v => m.t+(1-(v-y0)/(y1-y0))*ph;
+    this.X = X; this.Y = Y; this.m = m; this.pw = pw; this.ph = ph;
+    g.font = '11px Segoe UI, system-ui, sans-serif';
+    if (s.image) s.image(g, m.l, m.t, pw, ph);
+    for (const r of s.rects || []){ g.fillStyle = r.fill; const a = X(Math.max(r.x0,x0)), b = X(Math.min(r.x1,x1)), c = Y(Math.min(r.y1,y1)), d = Y(Math.max(r.y0,y0)); if (b > a && d > c) g.fillRect(a,c,b-a,d-c);
+      if (r.label){ g.fillStyle = C.mute; g.fillText(r.label, a+4, c+13); } }
+    g.strokeStyle = C.grid; g.lineWidth = 1; g.fillStyle = C.mute; g.textAlign = 'right'; g.textBaseline = 'middle';
+    const yt = niceTicks(y0,y1, s.compact ? 3 : 5), yf = s.yfmt || tickFmt(yt.length > 1 ? yt[1]-yt[0] : 1);
+    for (const v of yt){ const y = Y(v); if (!s.image){ g.beginPath(); g.moveTo(m.l,y); g.lineTo(m.l+pw,y); g.stroke(); } g.fillText(yf(v), m.l-6, y); }
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    const xt = s.xticks || niceTicks(x0,x1, Math.max(3, Math.floor(pw/90))), xf = s.xfmt || tickFmt(xt.length > 1 ? xt[1]-xt[0] : 1);
+    for (const v of xt){ const x = X(v); if (!s.image){ g.beginPath(); g.moveTo(x,m.t); g.lineTo(x,m.t+ph); g.stroke(); } g.fillText(xf(v), x, m.t+ph+4); }
+    if (s.xlab && !s.compact){ g.fillText(s.xlab, m.l+pw/2, m.t+ph+20); }
+    if (s.ylab){ g.save(); g.translate(12, m.t+ph/2); g.rotate(-Math.PI/2); g.textBaseline = 'middle'; g.fillText(s.ylab, 0, 0); g.restore(); }
+    g.save(); g.beginPath(); g.rect(m.l, m.t, pw, ph); g.clip();
+    for (const h of s.hlines || []){ g.strokeStyle = h.color; g.setLineDash(h.dash || []); g.lineWidth = 1.2; g.beginPath(); g.moveTo(m.l,Y(h.y)); g.lineTo(m.l+pw,Y(h.y)); g.stroke(); g.setLineDash([]);
+      if (h.label){ g.fillStyle = h.color; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(h.label, m.l+6, Y(h.y)-2); } }
+    for (const se of s.series || []){
+      if (se.kind === 'points'){ for (let i = 0; i < se.x.length; i++){ g.fillStyle = se.colors ? se.colors[i] : se.color; g.beginPath(); g.arc(X(se.x[i]), Y(se.y[i]), se.r || 5, 0, 7); g.fill();
+          if (se.ring){ g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+          if (se.labels && se.labels[i]){ g.fillStyle = C.ink2; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(se.labels[i], X(se.x[i])+7, Y(se.y[i])-3); } }
+        if (se.line){ g.strokeStyle = se.color; g.globalAlpha = .45; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < se.x.length; i++) i ? g.lineTo(X(se.x[i]),Y(se.y[i])) : g.moveTo(X(se.x[i]),Y(se.y[i])); g.stroke(); g.globalAlpha = 1; }
+        continue; }
+      g.strokeStyle = se.color; g.lineWidth = se.width || 1.5; g.setLineDash(se.dash || []); g.globalAlpha = se.alpha || 1; g.beginPath();
+      const n = se.y.length; let started = false;
+      for (let i = 0; i < n; i++){ const xv = se.x0 + i*se.dx; if (xv < x0 - se.dx || xv > x1 + se.dx) continue; const px = X(xv), py = Y(se.y[i]);
+        if (!isFinite(py)) { started = false; continue; } started ? g.lineTo(px,py) : (g.moveTo(px,py), started = true); }
+      g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    if (s.overlay) s.overlay(g, X, Y);
+    g.restore();
+    g.strokeStyle = '#c9d6e6'; g.strokeRect(m.l+.5, m.t+.5, pw, ph);
+    this.hover(g); }
+  hover(g){ const s = this.spec, tip = this.tip; if (this.mx == null || !s){ tip.style.display = 'none'; return; }
+    const {m, pw, ph} = this; if (this.mx < m.l || this.mx > m.l+pw || this.my < m.t || this.my > m.t+ph){ tip.style.display = 'none'; return; }
+    const xv = s.xlim[0] + (this.mx-m.l)/pw*(s.xlim[1]-s.xlim[0]), yv = s.ylim[1] - (this.my-m.t)/ph*(s.ylim[1]-s.ylim[0]);
+    let html = null;
+    if (s.tip) html = s.tip(xv, yv, this.mx, this.my, g, this);
+    else { const rows = []; g.strokeStyle = 'rgba(19,35,58,.35)'; g.beginPath(); g.moveTo(this.mx, m.t); g.lineTo(this.mx, m.t+ph); g.stroke();
+      for (const se of s.series || []){ if (se.kind === 'points' || !se.label) continue; const i = Math.round((xv-se.x0)/se.dx); if (i < 0 || i >= se.y.length) continue;
+        g.fillStyle = se.color; g.beginPath(); g.arc(this.X(se.x0+i*se.dx), this.Y(se.y[i]), 3.5, 0, 7); g.fill();
+        rows.push(`<i style="background:${se.color}"></i>${se.label}: <b>${fmt(se.y[i], 4)}</b>`); }
+      html = `<div>${s.xname || 'x'} = ${fmt(xv, 4)}${s.xunit || ''}</div>` + rows.join('<br>'); }
+    if (!html){ tip.style.display = 'none'; return; }
+    tip.innerHTML = html; tip.style.display = 'block'; const tw = tip.offsetWidth;
+    tip.style.left = (this.mx + 14 + tw > this.el.clientWidth ? this.mx - tw - 14 : this.mx + 14) + 'px'; tip.style.top = Math.max(0, this.my - 10) + 'px'; }
+}
+
+const LEVEL_TEXT = {
+  L0: 'The data baseline: true motion + motor harmonics (amplitude ∝ Ω²) + white sensor noise. Four identical motors, ideal ADC (no bias, no range limit, no quantization). Comparable to COMMON, but on our maneuvers.',
+  L1: 'Adds motors that differ: per-motor thrust coefficient ±3 % (set in the flight model, so it does not appear in the generator settings). Each harmonic becomes four close lines, which beat.',
+  L2: 'Adds broadband vibration and the 140 Hz frame resonance.',
+  L3: 'Adds sensor errors: constant bias and drift, range limit and 16-bit quantization. This is the same data as the case "medium".',
+  L4a: 'Edge case: sampled at 1 kHz with no on-chip low-pass, so vibration above 500 Hz folds (aliases) into the low band.',
+  L4b: 'Edge case: heavy vibration with the accelerometer range set to ±4 g, so the accelerometer saturates (clips). Compared with "heavy".',
+};
+const CASE_TEXT = {light:'Same as medium with weaker vibration.', medium:'Reference case = ladder level L3.', heavy:'Same as medium with stronger vibration.',
+  medium_alias:'= L4 aliasing: 1 kHz, no on-chip low-pass.', heavy_sat:'= L4 saturation: heavy with accel range ±4 g.'};
+
+const st = {src:'ladder', item:'L0', man:'t1_circle', sensor:'gyro', method:'b1', fcIdx:6, zoom:0.25};
+let IDX, cache = {};
+const charts = {};
+
+function datasetKey(){
+  if (st.src === 'common') return `baseline/${st.item}`;
+  if (st.src === 'cases') return `advanced/${st.item}/${st.man}`;
+  return `${IDX.ladder.find(r => r.id === st.item).folder}/${st.man}`; }
+async function getDs(key){ if (!cache[key]){ const d = await getJSON(`data/ds_${key.replaceAll('/','__')}.json`);
+    const W = {}; for (const s of ['gyro','acc']){ W[s] = {}; for (const k of ['meas','true','vib','resid','b1']) W[s][k] = dec(d.win[s][k]); }
+    const P = {}; for (const s of ['gyro','acc']) P[s] = {meas: dec(d.psd[s].meas), true: dec(d.psd[s].true)};
+    d._w = W; d._p = P; d._motor = d.motor.series.map(dec); d._img = decU8(d.spec.img); cache[key] = d; }
+  return cache[key]; }
+
+function renderBar(){
+  $$('[data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === st.src));
+  const items = st.src === 'ladder' ? IDX.ladder.map(r => [r.id, r.id === 'L4a' ? 'L4 alias' : r.id === 'L4b' ? 'L4 sat' : r.id])
+    : st.src === 'cases' ? IDX.cases.map(c => [c, c]) : IDX.common.map(c => [c, c]);
+  $('#items').innerHTML = items.map(([v,l]) => `<button class="b${v === st.item ? ' on' : ''}" data-item="${v}">${l}</button>`).join('');
+  $$('#items [data-item]').forEach(b => b.onclick = () => { st.item = b.dataset.item; onSelect(true); });
+  $('#man').disabled = st.src === 'common'; $('#man').value = st.man;
+  $$('[data-sensor]').forEach(b => b.classList.toggle('on', b.dataset.sensor === st.sensor));
+  $$('[data-method]').forEach(b => b.classList.toggle('on', b.dataset.method === st.method));
+  $$('[data-zoom]').forEach(b => b.classList.toggle('on', +b.dataset.zoom === st.zoom));
+  $('#fc').value = st.fcIdx; $('#fcl').textContent = `fc = ${IDX.grid_hz[st.fcIdx]} Hz`; }
+
+function filterInfo(d){ const fs = d.fs, s = st.sensor;
+  if (st.method === 'b0') return {name:'B0 (no filter)', fc:null};
+  if (st.method === 'b1') return {name:`B1 (Butterworth 2, ${IDX.b1_fc[s]} Hz)`, fc:IDX.b1_fc[s]};
+  return {name:`low-pass ${IDX.grid_hz[st.fcIdx]} Hz (order 2)`, fc:IDX.grid_hz[st.fcIdx]}; }
+
+function hints(d){ const h = [];
+  if (st.item === 'heavy_sat' || st.item === 'L4b') h.push(st.sensor === 'acc' ? `Accelerometer saturation: the measured accel is clipped at ±39.24 m/s² (saturated fraction from the metadata: ${(d.acc_sat_frac*100).toFixed(1)} %); the clipping shows as spikes in the sensor residual. Gyro data are identical to "heavy".` : 'Saturation affects only the accelerometer: switch the sensor to Accel z to see the clipping.');
+  if (st.item === 'medium_alias' || st.item === 'L4a') h.push('Aliasing is best seen in the spectrum and spectrogram: the motor lines above 500 Hz fold back below 500 Hz (dashed lines on the spectrogram), into a band no later filter can clean. Averaged over the 8 maneuvers, B0 and B1 both have M1 ≈ 4.8 °/s, the worst group; per maneuver it ranges from about 1.5 to 10.5 °/s, depending on where the folded lines land.');
+  if (d.gyro_true_rms < 0.5) h.push('No true rotation in this dataset (true gyro = 0), so the delay M2 is undefined: any shift fits equally well. Interface 0.2.4: M2 = n/a here, and the gate checks M3 only.');
+  if (st.src === 'ladder' && st.item === 'L1') h.push('Look at the spectrogram: each harmonic now splits into four close lines (one per motor).');
+  if (st.src === 'ladder' && st.item === 'L2') h.push('Look at the spectrum: a raised broadband floor and a bump near 140 Hz.');
+  if (st.src === 'ladder' && st.item === 'L3') h.push('Switch to the scores: M1 barely changes from L2, because M1 removes the mean; the bias shows in M0 instead.');
+  const el = $('#hint'); el.innerHTML = h.join('<br><br>'); el.classList.toggle('show', h.length > 0); }
+
+async function renderAdds(d){
+  const t = $('#addsTable');
+  if (st.src === 'ladder'){ const r = IDX.ladder.find(x => x.id === st.item);
+    $('#addsTitle').textContent = `What ${r.label} adds` + (r.parent ? ` (vs ${r.parent})` : '');
+    $('#addsText').textContent = LEVEL_TEXT[r.id];
+    let rows = r.diff.map(x => `<tr><td>${x.label}</td><td class="n">${x.before}</td><td class="n">${x.after}</td><td>${x.unit}</td></tr>`);
+    if (r.id === 'L1'){ const p = await getDs(`levels/L0_base/${st.man}`); const f = a => a.map(v => (v >= 0 ? '+' : '') + v.toFixed(2)).join(', ');
+      rows = [`<tr><td>mean speed of each motor vs their average (measured in the data)</td><td class="n">${f(p.motor_dev_pct)}</td><td class="n">${f(d.motor_dev_pct)}</td><td>%</td></tr>`]; }
+    t.innerHTML = rows.length ? `<tr><th>setting (from the generator metadata)</th><th class="n">before</th><th class="n">after</th><th></th></tr>` + rows.join('')
+      : '<tr><td class="note">Baseline level: nothing added yet.</td></tr>'; }
+  else if (st.src === 'cases'){ $('#addsTitle').textContent = `Case ${st.item}` + (st.item !== 'medium' ? ' (vs medium)' : '');
+    $('#addsText').textContent = CASE_TEXT[st.item];
+    const rows = (IDX.case_diff[st.item] || []).map(x => `<tr><td>${x.label}</td><td class="n">${x.before}</td><td class="n">${x.after}</td><td>${x.unit}</td></tr>`);
+    t.innerHTML = rows.length ? `<tr><th>setting</th><th class="n">medium</th><th class="n">${st.item}</th><th></th></tr>` + rows.join('') : ''; }
+  else { $('#addsTitle').textContent = `COMMON ${st.item}`; $('#addsText').textContent = 'Shared class dataset from the common generator UAV-IMU-COMMON (6-DoF simulation): motor harmonics and white noise. Used for the official ranking (the gate is checked on every COMMON dataset).'; t.innerHTML = ''; } }
+
+function renderInfo(d){
+  $('#dsTitle').textContent = 'Dataset'; $('#dsKey').textContent = d.key;
+  const man = IDX.maneuvers.find(m => d.key.endsWith('/' + m.id));
+  $('#dsInfo').innerHTML = [
+    ['flight', d.description || (man ? man.description : `COMMON ${d.name || d.key}`)],
+    ['sample rate', `${d.fs} Hz · ${d.duration.toFixed(0)} s`],
+    ['motor speed range', `${d.motor_hz[0].toFixed(0)}–${d.motor_hz[1].toFixed(0)} Hz`],
+    ['true rotation (RMS)', `${d.gyro_true_rms.toFixed(2)} °/s`]].map(([k,v]) => `<b>${k}</b><span>${v}</span>`).join('');
+  const s = st.sensor, sc = d.scores, u = s === 'gyro' ? '°/s' : 'm/s²', zero = s === 'gyro' && d.gyro_true_rms < 0.5;
+  const fi = filterInfo(d); const custom = st.method === 'custom';
+  const row = (name, r, gate, cls='') => `<tr class="${cls}"><td>${name}</td><td class="n">${fmt(r.M0)}</td><td class="n">${fmt(r.M1)}</td><td class="n">${(r.M2_ms ?? r.M2) == null ? 'n/a' : fmt(r.M2_ms ?? r.M2)}</td><td class="n">${fmt(r.M3_db ?? r.M3)}</td><td>${gate}</td></tr>`;
+  const gateTxt = v => v === 'yes' ? '<span class="yes">✓ yes</span>' : v === 'no' ? '<span class="no">✗ no</span>' : '—';
+  let rows = row('B0 · no filter', sc.B0[s], s === 'gyro' ? gateTxt(sc.B0.gyro.eligible) : 'not ranked') + row(`B1 · ${IDX.b1_fc[s]} Hz`, sc.B1[s], s === 'gyro' ? gateTxt(sc.B1.gyro.eligible) : 'not ranked');
+  if (custom){ if (s === 'gyro'){ const g = d.grid[st.fcIdx], ok = (g.M2 == null || g.M2 <= 3) && g.M3 <= sc.B1.gyro.M3_db + 1e-9;
+      rows += row(`low-pass ${g.fc} Hz`, {M0:null, M1:g.M1, M2:g.M2, M3:g.M3}, gateTxt(ok ? 'yes' : 'no')); }
+    else rows += `<tr><td>low-pass ${fi.fc} Hz</td><td colspan="5" class="note">sweep scored for the gyro only</td></tr>`; }
+  $('#scoreTable').innerHTML = `<tr><th>${s === 'gyro' ? 'Gyro' : 'Accel'} scores</th><th class="n">M0 bias</th><th class="n">M1 error 0–80 Hz (${u})</th><th class="n">M2 delay (ms)</th><th class="n">M3 vibration (dB)</th><th>gate</th></tr>` + rows;
+  $('#scoreNote').innerHTML = `B0/B1 rows: official scorer output (<code>scores_B0.csv</code>, <code>scores_B1.csv</code>). Low-pass row: same scorer (<code>compute_all_metrics</code>) run on this dataset. The gate column is for this dataset only; the official gate requires every COMMON dataset.` + (zero ? ' M2 is n/a here (no true rotation), so the gate checks M3 only (interface 0.2.4).' : ''); }
+
+function winSeries(d){ const s = st.sensor, W = d._w[s], fs = d.fs, pre = d.win.pre, n = d.win.n, fi = filterInfo(d);
+  const meas = W.meas.subarray(pre, pre+n); let filt;
+  if (st.method === 'b0') filt = meas; else if (st.method === 'b1') filt = W.b1; else filt = lowpass(W.meas, fi.fc, fs).subarray(pre, pre+n);
+  return {meas, filt, true: W.true, vib: W.vib, resid: W.resid, fs, n, t0: d.win.t0, fi}; }
+
+function renderDecomp(d){ const w = winSeries(d), s = st.sensor, u = s === 'gyro' ? '°/s' : 'm/s²', x1 = w.t0 + st.zoom, dx = 1/w.fs;
+  const nshow = Math.round(st.zoom*w.fs), rng = a => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < nshow; i++){ lo = Math.min(lo, a[i]); hi = Math.max(hi, a[i]); } return [lo, hi]; };
+  const R = {true: rng(w.true), vib: rng(w.vib), meas: rng(w.meas), resid: rng(w.resid)};
+  const span = Math.max(...['true','vib','meas'].map(k => R[k][1]-R[k][0]), 1e-6) * 1.08;
+  const lim = k => { const c = (R[k][0]+R[k][1])/2; return [c-span/2, c+span/2]; };
+  const rs = (R.resid[1]-R.resid[0]) * 1.15 || 1e-6, rc = (R.resid[0]+R.resid[1])/2;
+  const mk = (id, k, color, ylim, label) => charts[id].set({compact:true, xlim:[w.t0, x1], ylim, ylab:u, xname:'t', xunit:' s',
+    series:[{x0:w.t0, dx, y:w[k], color, width:1.4, label}]});
+  mk('d_true', 'true', C.ink, lim('true'), 'true'); mk('d_vib', 'vib', C.ink2, lim('vib'), 'vibration');
+  mk('d_meas', 'meas', C.meas, lim('meas'), 'measured'); mk('d_res', 'resid', C.mute, [rc-rs/2, rc+rs/2], 'residual');
+  $('#decNote').textContent = `${s === 'gyro' ? 'Gyro x' : 'Accel z'}, t = ${w.t0}–${x1} s. True, vibration and measured share one vertical span (${fmt(span,3)} ${u}), so their sizes compare directly. The residual contains white noise after the on-chip low-pass, the small lag of that low-pass on the true motion` + (st.src === 'common' ? '' : ', and from L3 on bias and quantization') + '.'; }
+
+function renderTime(d){ const w = winSeries(d), u = st.sensor === 'gyro' ? '°/s' : 'm/s²', x1 = w.t0 + st.zoom, dx = 1/w.fs, nshow = Math.round(st.zoom*w.fs);
+  let lo = Infinity, hi = -Infinity; for (const a of [w.meas, w.true, w.filt]) for (let i = 0; i < nshow; i++){ lo = Math.min(lo, a[i]); hi = Math.max(hi, a[i]); }
+  const pad = (hi-lo)*.06 || 1;
+  charts.c_time.set({xlim:[w.t0, x1], ylim:[lo-pad, hi+pad], xlab:'time (s)', ylab:u, xname:'t', xunit:' s', series:[
+    {x0:w.t0, dx, y:w.meas, color:C.meas, width:1.1, label:'measured'},
+    {x0:w.t0, dx, y:w.filt, color:C.filt, width:2, label:w.fi.name.split(' (')[0]},
+    {x0:w.t0, dx, y:w.true, color:C.ink, width:1.6, dash:[6,4], label:'true'}]});
+  $('#filtKey').textContent = $('#filtKey2').textContent = w.fi.name;
+  $('#timeNote').textContent = `${st.sensor === 'gyro' ? 'Gyro x' : 'Accel z'} on the same window. ` + (st.method === 'b0' ? 'B0 passes the measurement unchanged.' : 'Zoom to 0.1 s: the filter output follows the true motion slightly late; that lag is what M1 and M2 penalise.'); }
+
+function renderPsd(d){ const s = st.sensor, P = d._p[s], df = d.psd[s].df, fs = d.fs, fi = filterInfo(d), n = P.meas.length, fmax = Math.min(1000, fs/2);
+  const filt = new Float32Array(n); for (let i = 0; i < n; i++) filt[i] = fi.fc ? P.meas[i] + 10*Math.log10(H2(i*df, fi.fc, fs) + 1e-30) : P.meas[i];
+  let lo = Infinity, hi = -Infinity; for (let i = 1; i < n; i++){ hi = Math.max(hi, P.meas[i], P.true[i]); lo = Math.min(lo, P.meas[i]); }
+  const unit = s === 'gyro' ? '(°/s)²/Hz' : '(m/s²)²/Hz';
+  charts.c_psd.set({xlim:[0, fmax], ylim:[lo-25, hi+5], xlab:'frequency (Hz)', ylab:`PSD (dB ${unit})`, xname:'f', xunit:' Hz',
+    rects:[{x0:0, x1:80, y0:-1e9, y1:1e9, fill:C.band1, label:'M1 band'}, {x0:100, x1:Math.min(1000, .9*fs/2), y0:-1e9, y1:1e9, fill:C.band3, label:'M3 band (vibration)'}],
+    series:[{x0:0, dx:df, y:P.meas, color:C.meas, width:1.1, label:'measured'}, {x0:0, dx:df, y:filt, color:C.filt, width:1.8, label:'filtered'},
+      {x0:0, dx:df, y:P.true, color:C.ink, width:1.4, dash:[6,4], label:'true'}]}); }
+
+const RAMP = [[252,252,251],[205,226,251],[134,182,239],[57,135,229],[28,92,171],[13,54,107]];
+function rampColor(v){ const x = v/255*(RAMP.length-1), i = Math.min(RAMP.length-2, Math.floor(x)), f = x-i; return RAMP[i].map((c,k) => Math.round(c + (RAMP[i+1][k]-c)*f)); }
+function renderSpec(d){ const sp = d.spec, rows = sp.rows, cols = sp.cols, img = d._img;
+  const off = document.createElement('canvas'); off.width = cols; off.height = rows; const og = off.getContext('2d'), id = og.createImageData(cols, rows);
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++){ const v = img[c*rows + r], [R,G,B] = rampColor(v), p = (r*cols + c)*4; id.data[p] = R; id.data[p+1] = G; id.data[p+2] = B; id.data[p+3] = 255; }
+  og.putImageData(id, 0, 0);
+  const fmax = sp.fmax, fs = d.fs, mdt = d.motor.dt, show = $('#orders').checked, [dbLo, dbHi] = IDX.spec_db;
+  charts.c_spec.set({xlim:[0, d.duration], ylim:[0, fmax], xlab:'time (s)', ylab:'frequency (Hz)',
+    image:(g, x, y, w, h) => { g.imageSmoothingEnabled = false; g.drawImage(off, x, y, w, h); },
+    overlay:(g, X, Y) => { g.strokeStyle = 'rgba(19,35,58,.6)'; g.setLineDash([4,3]); g.strokeRect(X(d.win.t0), Y(fmax), X(d.win.t0+1)-X(d.win.t0), Y(0)-Y(fmax)); g.setLineDash([]);
+      if (!show) return; g.lineWidth = 1;
+      for (const mot of d._motor) for (const k of [1,2,3]){ let px0 = null, py0 = null, al0 = null;
+        for (let i = 0; i < mot.length; i++){ let f = mot[i]*k; const al = f > fs/2; if (al) f = Math.abs(((f + fs/2) % fs) - fs/2);
+          const px = X(i*mdt), py = Y(f);
+          if (px0 !== null && al === al0 && Math.abs(py - py0) < 40){ g.strokeStyle = 'rgba(224,96,28,.4)'; g.setLineDash(al ? [3,3] : []); g.lineDashOffset = -px0; g.beginPath(); g.moveTo(px0, py0); g.lineTo(px, py); g.stroke(); }
+          px0 = px; py0 = py; al0 = al; } }
+      g.setLineDash([]); },
+    tip:(xv, yv) => { const c = Math.min(cols-1, Math.floor(xv/d.duration*cols)), r = Math.min(rows-1, Math.floor((1 - yv/fmax)*rows)), v = img[c*rows + r];
+      const i = Math.round(xv/mdt), m = d._motor.map(a => a[Math.min(a.length-1, i)]);
+      return `t = ${xv.toFixed(2)} s · f = ${yv.toFixed(0)} Hz<br>power ≈ ${(dbLo + v/255*(dbHi-dbLo)).toFixed(0)} dB<br>motors: ${m.map(x => x.toFixed(0)).join(', ')} Hz`; }});
+  $('#specNote').textContent = `Dark = more power (one colour scale for every dataset, so levels compare directly). Orange lines: the four motor speeds × 1, 2, 3` + (fs < 2000 ? '; dashed where the line is above fs/2 = 500 Hz and appears folded (aliased).' : '.') + ' Dashed box: the 1 s window shown above.'; }
+
+function renderTrade(d){ const G = d.grid, b0 = d.scores.B0.gyro, b1 = d.scores.B1.gyro, sel = st.method === 'custom' ? st.fcIdx : st.method === 'b1' ? IDX.grid_hz.indexOf(100) : -1;
+  const xs = G.map(g => g.M2 ?? 0), ys = G.map(g => g.M3), ok = G.map(g => (g.M2 == null || g.M2 <= 3) && g.M3 <= b1.M3_db + 1e-9);
+  const xmax = Math.max(4, ...xs, b0.M2_ms ?? 0) * 1.08, ymin = Math.min(...ys, b1.M3_db) - 2;
+  charts.c_trade.set({xlim:[0, xmax], ylim:[ymin, 4], xlab:'delay M2 (ms)', ylab:'vibration M3 (dB)',
+    rects:[{x0:0, x1:3, y0:-1e9, y1:b1.M3_db, fill:C.gate, label:'gate'}],
+    series:[{kind:'points', x:xs, y:ys, color:C.filt, line:true, r:4.5, ring:true, colors:G.map((g,i) => i === sel ? C.navy : ok[i] ? '#2e9e44' : C.filt),
+        labels:G.map((g,i) => (i === 0 || i === G.length-1 || i === sel || g.fc === 100) ? `${g.fc} Hz${g.fc === 100 ? ' (B1)' : ''}` : '')},
+      {kind:'points', x:[b0.M2_ms ?? 0], y:[b0.M3_db], color:C.meas, r:5.5, ring:true, labels:['B0']}],
+    tip:(xv, yv, mx, my, g, ch) => { let best = null, bd = 400; G.forEach((p,i) => { const dd = (ch.X(p.M2 ?? 0)-mx)**2 + (ch.Y(p.M3)-my)**2; if (dd < bd){ bd = dd; best = p; } });
+      const dd0 = (ch.X(b0.M2_ms ?? 0)-mx)**2 + (ch.Y(b0.M3_db)-my)**2; if (dd0 < bd) return `<b>B0</b><br>M2 ${fmt(b0.M2_ms)} ms · M3 ${fmt(b0.M3_db)} dB · M1 ${fmt(b0.M1)} °/s`;
+      return best ? `<b>low-pass ${best.fc} Hz</b><br>M2 ${fmt(best.M2)} ms · M3 ${fmt(best.M3)} dB<br>M1 ${fmt(best.M1)} °/s` : null; }});
+  const lx = G.map(g => Math.log10(g.fc)), m1 = G.map(g => g.M1), m1max = Math.max(...m1, b0.M1) * 1.15;
+  charts.c_m1.set({compact:false, xlim:[Math.log10(25), Math.log10(330)], ylim:[0, m1max], xlab:'cut-off (Hz, log scale)', ylab:'M1 (°/s)', xticks:[30,50,100,200,300].map(Math.log10), xfmt:v => (10**v).toFixed(0),
+    hlines:[{y:b0.M1, color:C.meas, dash:[5,4], label:`B0: ${fmt(b0.M1)}`}],
+    series:[{kind:'points', x:lx, y:m1, color:C.filt, line:true, r:4, ring:true, colors:G.map((g,i) => i === sel ? C.navy : ok[i] ? '#2e9e44' : C.filt)}],
+    tip:(xv, yv, mx, my, g, ch) => { let best = null, bd = 400; G.forEach((p,i) => { const dd = (ch.X(lx[i])-mx)**2 + (ch.Y(p.M1)-my)**2; if (dd < bd){ bd = dd; best = p; } });
+      return best ? `<b>low-pass ${best.fc} Hz</b><br>M1 ${fmt(best.M1)} °/s · M2 ${fmt(best.M2)} ms` : null; }});
+  const pass = G.filter((g,i) => ok[i]).map(g => g.fc), zero = d.gyro_true_rms < 0.5;
+  $('#tradeNote').innerHTML = zero ? 'No true rotation here, so M2 is n/a (drawn at 0 ms) and the gate checks M3 only (interface 0.2.4): every cut-off at or below B1\'s 100 Hz passes.'
+    : `Lower cut-off → less vibration (down) but more delay (right). On this dataset only ${pass.length ? pass.join(', ') + ' Hz pass' : 'no cut-off passes'} the gate, and every low-pass M1 is ${G.every(g => g.M1 > b0.M1) ? 'above' : 'not always above'} B0's ${fmt(b0.M1)} °/s (bottom chart). Beating B1 needs a filter that removes the vibration without the delay.`; }
+
+async function onSelect(fromItem){
+  if (fromItem && (st.item === 'heavy_sat' || st.item === 'L4b')) st.sensor = 'acc';
+  if (fromItem && st.sensor === 'acc' && !(st.item === 'heavy_sat' || st.item === 'L4b')) st.sensor = 'gyro';
+  renderBar(); const d = await getDs(datasetKey()); window.__ds = d;
+  await renderAdds(d); renderInfo(d); hints(d); renderDecomp(d); renderTime(d); renderPsd(d); renderSpec(d); renderTrade(d); }
+
+async function main(){
+  IDX = await getJSON('data/index.json');
+  $('#man').innerHTML = IDX.maneuvers.map(m => `<option value="${m.id}">${m.id} (${m.group}) · ${m.description}</option>`).join('');
+  $('#man').value = st.man; $('#man').onchange = e => { st.man = e.target.value; onSelect(false); };
+  for (const id of ['d_true','d_vib','d_res','d_meas','c_time','c_psd','c_spec','c_trade','c_m1']) charts[id] = new Chart(id);
+  $$('[data-src]').forEach(b => b.onclick = () => { st.src = b.dataset.src; st.item = st.src === 'ladder' ? 'L0' : st.src === 'cases' ? 'medium' : 'line'; onSelect(true); });
+  $$('[data-sensor]').forEach(b => b.onclick = () => { st.sensor = b.dataset.sensor; if (st.method === 'b1') st.fcIdx = IDX.grid_hz.indexOf(IDX.b1_fc[st.sensor]); onSelect(false); });
+  $$('[data-method]').forEach(b => b.onclick = () => { st.method = b.dataset.method; if (st.method === 'b1') st.fcIdx = IDX.grid_hz.indexOf(IDX.b1_fc[st.sensor]); onSelect(false); });
+  $$('[data-zoom]').forEach(b => b.onclick = () => { st.zoom = +b.dataset.zoom; onSelect(false); });
+  $('#fc').max = IDX.grid_hz.length - 1; $('#fc').oninput = e => { st.fcIdx = +e.target.value; st.method = 'custom'; onSelect(false); };
+  $('#orders').onchange = () => onSelect(false);
+  const h = new URLSearchParams(location.hash.slice(1)); for (const k of ['src','item','man','sensor','method','zoom']) if (h.get(k)) st[k] = k === 'zoom' ? +h.get(k) : h.get(k);
+  if (h.get('fc')) st.fcIdx = IDX.grid_hz.indexOf(+h.get('fc'));
+  await onSelect(false);
+  // self-check: the JavaScript filter must reproduce the stored real B1 output on the window
+  const d = window.__ds, W = d._w.gyro, y = lowpass(W.meas, IDX.b1_fc.gyro, d.fs).subarray(d.win.pre, d.win.pre + d.win.n);
+  let err = 0, rms = 0; for (let i = 0; i < y.length; i++){ err = Math.max(err, Math.abs(y[i] - W.b1[i])); rms += W.b1[i]**2; }
+  rms = Math.sqrt(rms / y.length); console.log('JS low-pass vs real B1 (gyro window): max diff', err, 'signal rms', rms);
+  $('#foot').innerHTML = `Source: ${IDX.source}. Window filter check: JavaScript low-pass vs stored real B1 output, max difference ${err.toExponential(1)} °/s (signal RMS ${rms.toFixed(2)} °/s; the difference is the int16 storage step). Built by <code>artifacts/baseline_viewer/export_baseline.py</code>.`; }
+main().catch(e => { document.body.insertAdjacentHTML('afterbegin', `<pre style="color:#b3261e;padding:16px">Failed to load data: ${e}. Run export_baseline.py, then build_standalone.py, or serve this folder over http.</pre>`); console.error(e); });
+</script>
