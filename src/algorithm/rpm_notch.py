@@ -218,6 +218,8 @@ def run_rpm_notch(inp, p: Params = DEFAULT):
 def run_rpm_notch_degraded(inp, p: Params = DEFAULT):
     """Same method with the degraded RPM of interface rule 5 (reported next to the main run, not ranked)."""
     fs = float(inp["meta"]["fs"])
+    if inp.get("motor_speed") is None:                   # nothing to degrade
+        return run_rpm_notch(inp, p)
     return run_rpm_notch({**inp, "motor_speed": degrade_rpm(inp["motor_speed"], fs)}, p)
 
 

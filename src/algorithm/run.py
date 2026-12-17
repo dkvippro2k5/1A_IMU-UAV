@@ -23,7 +23,8 @@ from .methods import METHODS
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT_FILE = ROOT / "configs" / "project.yaml"
 INPUT_SUFFIX = "_input.npz"
-INPUT_KEYS = ("t", "gyro_meas", "acc_meas", "motor_speed", "meta")
+INPUT_KEYS = ("t", "gyro_meas", "acc_meas", "meta")      # required
+OPTIONAL_KEYS = ("motor_speed",)                         # RPM methods run without it (notches off)
 
 
 def project_info(path=PROJECT_FILE):
@@ -53,7 +54,7 @@ def load_input(path):
         missing = [k for k in INPUT_KEYS if k not in z.files]
         if missing:
             raise KeyError(f"{path}: missing key(s) {missing}")
-        inp = {k: z[k] for k in INPUT_KEYS}
+        inp = {k: z[k] for k in INPUT_KEYS + OPTIONAL_KEYS if k in z.files}
     inp["meta"] = json.loads(str(inp["meta"]))
     if "fs" not in inp["meta"]:
         raise KeyError(f"{path}: meta has no 'fs'")

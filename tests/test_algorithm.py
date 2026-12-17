@@ -156,3 +156,17 @@ def test_runner_errors_are_clear(tmp_path):
     np.savez(tmp_path / "bad_input.npz", t=bad["t"], gyro_meas=bad["gyro_meas"], meta=json.dumps(bad["meta"]))
     with pytest.raises(KeyError, match="missing key"):
         run("b1", [tmp_path / "bad"], tmp_path / "out", verbose=False)
+
+
+@pytest.mark.parametrize("key", sorted(METHODS))
+def test_runner_accepts_an_input_without_motor_speed(tmp_path, key):
+    """motor_speed is optional in the runner: every method still writes finite output of the right shape."""
+    inp = fake_input()
+    del inp["motor_speed"]
+    write_input(tmp_path / "data", "norpm", inp)
+    written = run(key, [tmp_path / "data"], tmp_path / "out", verbose=False)
+    assert len(written) == 1
+    with np.load(written[0]) as z:
+        for s in ("gyro_filt", "acc_filt"):
+            assert z[s].shape == inp[s.replace("filt", "meas")].shape
+            assert np.all(np.isfinite(z[s]))

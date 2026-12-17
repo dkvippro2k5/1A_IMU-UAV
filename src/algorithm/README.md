@@ -72,7 +72,7 @@ B0 / B1 = 0.084 / 0.116 °/s on `line`, 0.084 / 0.505 °/s on `demo`; gyro B1 M3
 ## Adding a method
 
 Write `run_<name>(inp) -> {"gyro_filt": ..., "acc_filt": ...}`, where `inp` holds the keys of the input file
-(`t`, `gyro_meas`, `acc_meas`, `motor_speed`, decoded `meta`), and register it in `METHODS` in `methods.py`
+(`t`, `gyro_meas`, `acc_meas`, `motor_speed` if the file has it, decoded `meta`), and register it in `METHODS` in `methods.py`
 with its `method_name` and `uses_rpm`. The runner checks shape and NaN/inf before writing.
 
 ## Tests
