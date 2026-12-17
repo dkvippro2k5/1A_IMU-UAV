@@ -82,7 +82,7 @@ def test_report_writes_summary_and_case_figure(tmp_path):
         score(sub / name, data, out / f"scores_{name}.csv")
         scores[name] = out / f"scores_{name}.csv"
     written = make_report(scores, data, {"B0": sub / "B0", "B1": sub / "B1"}, out)
-    assert {p.name for p in written} == {"summary.md", "fig_time.png", "fig_psd.png", "fig_cases.png"}
+    assert {p.name for p in written} == {"summary.md", "fig_time.png", "fig_psd.png", "fig_tradeoff.png", "fig_cases.png"}
     text = (out / "summary.md").read_text(encoding="utf-8")
     assert "| COMMON line |" in text and "| team medium |" in text
 

@@ -83,4 +83,17 @@ python -m src.evaluator.score --submission submissions/B1 --data data --out arti
 python -m src.evaluator.report --scores artifacts/results/scores_B0.csv artifacts/results/scores_B1.csv
 ```
 
+## Cross-test on another team's data
+
+After receiving a folder of COMMON-format datasets, run the selected methods without changing their parameters:
+
+```bash
+python -m src.crosstest --data /path/to/other-team/data --methods b1 rpm_notch
+```
+
+The report defaults to `artifacts/results/crosstest.csv`; choose another path with `--out`. It has one row per
+method and dataset, the gyro gate result, M0–M3 for both sensors, sampling rate, and a reason for a failure or
+fallback. An RPM-dependent method uses B1 for a dataset missing `motor_speed`, with the fallback stated in
+the reason. Available methods are listed by `python -m src.crosstest --help`.
+
 Tests: `python -m pytest tests`.
