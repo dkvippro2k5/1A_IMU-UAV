@@ -13,7 +13,8 @@ import pytest
 from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.algorithm.baseline import B1_FC_HZ, METHODS, b0, b1_lowpass, run_b1
+from src.algorithm.baseline import B1_FC_HZ, b0, b1_lowpass, run_b1
+from src.algorithm.methods import METHODS
 from src.algorithm.run import project_info, run
 
 RNG = np.random.default_rng(0)
@@ -47,9 +48,11 @@ def test_output_before_k_does_not_depend_on_samples_after_k(key, fs):
     _, _, fn = METHODS[key]
     inp = fake_input(fs=fs)
     k = 2500
-    changed = {**inp, "gyro_meas": inp["gyro_meas"].copy(), "acc_meas": inp["acc_meas"].copy()}
+    changed = {**inp, "gyro_meas": inp["gyro_meas"].copy(), "acc_meas": inp["acc_meas"].copy(),
+               "motor_speed": inp["motor_speed"].copy()}
     changed["gyro_meas"][k:] = RNG.standard_normal((len(inp["t"]) - k, 3)) * 100
     changed["acc_meas"][k:] = 0.0
+    changed["motor_speed"][k:] *= 1.5                  # methods that use the RPM must not look ahead either
     a, b = fn(inp), fn(changed)
     for s in ("gyro_filt", "acc_filt"):
         np.testing.assert_array_equal(a[s][:k], b[s][:k])

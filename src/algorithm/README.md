@@ -3,9 +3,22 @@
 | File | Content |
 |---|---|
 | `baseline.py` | B0 (no filter) and B1 (2nd-order Butterworth low-pass), exactly as defined in [docs/interface.md §5](../../docs/interface.md) |
+| `rpm_notch.py` | team algorithm RPM-Notch: notches at the motor harmonics + causal running low-pass decision; see [docs/algorithm.md](../../docs/algorithm.md) |
+| `methods.py` | the list of methods the runner knows (`b0`, `b1`, `rpm_notch`, `rpm_notch_degraded`) |
 | `run.py` | runs one method on every dataset of a folder, reads only `_input.npz` (§2.1), writes the outputs of §3 |
+| `tune_rpm_notch.py` | parameter table of RPM-Notch on the `tune` group only (reads truth files: tuning, never in the method) |
 
-The team algorithm will be added here later.
+## RPM-Notch
+
+```text
+python -m src.algorithm.run --method rpm_notch          --data data/baseline data/advanced --out submissions/RPM-Notch
+python -m src.algorithm.run --method rpm_notch_degraded --data data/baseline data/advanced --out submissions/RPM-Notch-degraded
+python -m src.algorithm.tune_rpm_notch --jobs 8         # tuning table, about 2 min
+```
+
+`uses_rpm = true`. `rpm_notch_degraded` is the same method fed with the degraded RPM of interface rule 5
+(2 ms delay, 1 % noise, seed 0), reported next to the main run. Gyro on COMMON: mean M1 0.0943 °/s, ranked
+(B1 0.1941); gate passed on all 68 datasets. Details, equations and results: [docs/algorithm.md](../../docs/algorithm.md).
 
 ## Baselines
 
@@ -59,15 +72,19 @@ B0 / B1 = 0.084 / 0.116 °/s on `line`, 0.084 / 0.505 °/s on `demo`; gyro B1 M3
 ## Adding a method
 
 Write `run_<name>(inp) -> {"gyro_filt": ..., "acc_filt": ...}`, where `inp` holds the keys of the input file
-(`t`, `gyro_meas`, `acc_meas`, `motor_speed`, decoded `meta`), and register it in `METHODS` in `baseline.py`
-(or import it there) with its `method_name` and `uses_rpm`. The runner checks shape and NaN/inf before writing.
+(`t`, `gyro_meas`, `acc_meas`, `motor_speed`, decoded `meta`), and register it in `METHODS` in `methods.py`
+with its `method_name` and `uses_rpm`. The runner checks shape and NaN/inf before writing.
 
 ## Tests
 
 ```text
-python -m pytest tests/test_algorithm.py
+python -m pytest tests/test_algorithm.py tests/test_rpm_notch.py
 ```
 
 Causality (changing samples after k leaves the output before k unchanged), B1 equal to a direct `scipy`
 reference at 2 kHz and 1 kHz, B1 delay 2.23 ms (gyro) / 4.5 ms (accel), gain −3 dB at fc and −8/−20/−29 dB
 at 150/300/450 Hz, output files, keys, shapes and meta, and the runner never opening a truth file.
+The causality test covers every method in `methods.py` and also changes `motor_speed` after k.
+`test_rpm_notch.py`: line removal, RPM tracking, frequency folding at 1 kHz, notches off only in blocks with a
+stopped or missing motor (C2) without transient, the running decision (α = 0 with lines only, α rises when
+broadband vibration starts, never more vibration than B1, also without RPM), degraded RPM of rule 5, runner meta.
