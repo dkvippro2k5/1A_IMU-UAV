@@ -5,6 +5,7 @@ data/baseline/*.npz
 data/baseline/*/
 data/advanced/*/
 data/levels/*/
+data/challenge/*/
 data/tests/*
 !data/tests/README.md
 submissions/

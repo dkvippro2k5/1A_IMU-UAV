@@ -10,10 +10,12 @@ Generates data from real NeuroBEM flights and writes them in the UAV-IMU-COMMON 
 | `common_format.py` | converts to the COMMON format (motor order, quaternion, world-frame velocity), writes/reads `_input`/`_truth` pairs |
 | `make_data.py` | generates every case into `data/advanced/`, writes `MANIFEST.sha256` and the summary table |
 | `levels.py` | generator levels L0–L2 (baseline and upgrades, one effect added per level) into `data/levels/` |
+| `challenge.py` | challenge data 0.4.0 for the cross-test (faulty RPM telemetry, drifting resonance) into `data/challenge/` |
 | `plot_check.py` | check figures and RPM-tracking measurement, saved in `artifacts/raw_check/` |
 | `export_viewer.py`, `export_compare.py` | export data for the viewer pages in `artifacts/` |
 | `paths.py` | paths and case list |
 
+- **Full description** (models, equations, parameters, data sets, limits): [docs/data-generator.md](../../docs/data-generator.md).
 - **Configuration:** `Config`, `VibSpec`, `SensorSpec` in `generator.py`; `make_cases()` lists the cases.
 - **Seeds:** fixed (`airframe_seed = 7`, `seed = 0`), so regeneration gives exactly the same files.
 - **Commands:** see [docs/usage.md](../../docs/usage.md). **Tests:** `python -m pytest tests` (18 tests, including COMMON format checks).

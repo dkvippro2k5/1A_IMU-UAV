@@ -55,6 +55,10 @@ class VibSpec:
     res_hz: float = 140.0
     res_q: float = 8.0
     res_gain: float = 1.0              # 1 = no resonance
+    # Drifting resonance (challenge data 0.4.0): centre res_hz + res_drift_hz * sin(2 pi t / res_drift_period_s).
+    # 0 = fixed resonance (data 0.3.0 unchanged).
+    res_drift_hz: float = 0.0
+    res_drift_period_s: float = 20.0
 
 
 def _level(gyro_dps, acc):
@@ -114,11 +118,24 @@ def broadband(speed, rms, spec, fs_sim, rng):
 
 
 def frame_resonance(x, spec, fs_sim):
-    """x + (G-1) * narrow band-pass at res_hz: amplitude times G at resonance, ~1 far away."""
+    """x + (G-1) * narrow band-pass at res_hz: amplitude times G at resonance, ~1 far away.
+
+    With res_drift_hz > 0 the centre frequency moves sinusoidally; the band-pass coefficients are updated every
+    10 ms and its state is carried over, so the response changes smoothly.
+    """
     if spec.res_gain == 1 or not x.any():
         return x
-    b, a = signal.iirpeak(spec.res_hz, spec.res_q, fs=fs_sim)
-    return x + (spec.res_gain - 1) * signal.lfilter(b, a, x, axis=0)
+    if not spec.res_drift_hz:
+        b, a = signal.iirpeak(spec.res_hz, spec.res_q, fs=fs_sim)
+        return x + (spec.res_gain - 1) * signal.lfilter(b, a, x, axis=0)
+    block = int(round(0.010 * fs_sim))
+    y = np.empty_like(x)
+    zi = np.zeros((2, x.shape[1]))
+    for n0 in range(0, len(x), block):
+        f0 = spec.res_hz + spec.res_drift_hz * np.sin(2 * np.pi * (n0 / fs_sim) / spec.res_drift_period_s)
+        b, a = signal.iirpeak(f0, spec.res_q, fs=fs_sim)
+        y[n0:n0 + block], zi = signal.lfilter(b, a, x[n0:n0 + block], axis=0, zi=zi)
+    return x + (spec.res_gain - 1) * y
 
 
 def lowpass(y, spec, fs_sim):

@@ -1,6 +1,6 @@
 # Data model
 
-File format: see [interface.md](interface.md). There are two data sources, both synthetic and both in the UAV-IMU-COMMON format.
+File format: see [interface.md](interface.md). There are two data sources, both synthetic and both in the UAV-IMU-COMMON format. The complete description of the team generator, including the challenge data 0.4.0 for the cross-test, is [data-generator.md](data-generator.md).
 
 ## Baseline: the common generator UAV-IMU-COMMON
 
