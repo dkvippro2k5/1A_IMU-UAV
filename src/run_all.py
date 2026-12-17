@@ -12,7 +12,7 @@ import argparse
 import csv
 from pathlib import Path
 
-from .algorithm.baseline import METHODS
+from .algorithm.methods import METHODS
 from .algorithm.run import run
 from .evaluator.report import make_report
 from .evaluator.score import CSV_FIELDS, score
