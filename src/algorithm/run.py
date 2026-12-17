@@ -23,7 +23,8 @@ from .baseline import METHODS
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT_FILE = ROOT / "configs" / "project.yaml"
 INPUT_SUFFIX = "_input.npz"
-INPUT_KEYS = ("t", "gyro_meas", "acc_meas", "motor_speed", "meta")
+REQUIRED_INPUT_KEYS = ("t", "gyro_meas", "acc_meas", "meta")
+OPTIONAL_INPUT_KEYS = ("motor_speed",)
 
 
 def project_info(path=PROJECT_FILE):
@@ -50,10 +51,10 @@ def find_inputs(spec):
 def load_input(path):
     """Read one _input.npz (and nothing else); meta is decoded from JSON."""
     with np.load(path, allow_pickle=False) as z:
-        missing = [k for k in INPUT_KEYS if k not in z.files]
+        missing = [k for k in REQUIRED_INPUT_KEYS if k not in z.files]
         if missing:
             raise KeyError(f"{path}: missing key(s) {missing}")
-        inp = {k: z[k] for k in INPUT_KEYS}
+        inp = {k: z[k] for k in (*REQUIRED_INPUT_KEYS, *OPTIONAL_INPUT_KEYS) if k in z.files}
     inp["meta"] = json.loads(str(inp["meta"]))
     if "fs" not in inp["meta"]:
         raise KeyError(f"{path}: meta has no 'fs'")
