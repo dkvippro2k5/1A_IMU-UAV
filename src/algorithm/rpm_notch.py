@@ -16,8 +16,12 @@ Stage 2, running low-pass decision (per axis):
     (power in the M3 band, 100 Hz .. min(1000, 0.45 fs)) is at most `margin_db` below that of B1 run on the
     raw input over the same window. Where the notches already beat B1 (lines only, COMMON), alpha = 0 and the
     output is the notched signal; where broadband vibration is left, alpha rises just enough.
-    alpha = 1 gives notches + B1, which never has more vibration than B1: a guaranteed floor. Without any
-    valid RPM the notches are off and the output is a blend of the raw input and B1 with at most B1's vibration.
+    alpha = 1 gives notches + B1. With fixed notches that has no more vibration than B1; with notches that switch
+    off and on it can have more, and the internal estimate is not the evaluator's Welch PSD: the gate is aimed at,
+    not guaranteed (counterexamples in docs/algorithm.md section 7 and tests/test_rpm_notch.py). Without any
+    valid RPM the notches are off and the output is a blend of the raw input and B1, close to B1's vibration
+    (at or under it in our tests, not proven).
+    notch_min_hz (30 Hz) is inside the 0-80 Hz motion band: motion at a folded harmonic there is removed too.
 
 Everything is causal: sample n of the output uses input and RPM samples up to n only.
 """

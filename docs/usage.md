@@ -66,6 +66,20 @@ One command runs the whole baseline chain (B0 and B1 on `data/baseline`, `data/a
 ```bash
 python -m src.run_all                               # about 1 minute
 python -m src.run_all --methods b1 --data data/baseline
+# challenge data (not in git, 1.3 GB): its own folder, so the committed COMMON/team results are not overwritten
+python -m src.run_all --methods b0 b1 rpm_notch rpm_notch_degraded --data data/challenge \
+    --submissions submissions/challenge --out artifacts/results/challenge
+```
+
+The default does not include `data/challenge`. `summary.md` mixes the `tune` and `eval` maneuvers in its first tables; the section "Tune and eval apart" separates them (from each dataset's `meta.group`), and rows the scorer could not score are listed at the end instead of being dropped silently.
+
+Comparison baselines and cost (see `docs/algorithm.md` §5.1 and §7):
+
+```bash
+python -m src.algorithm.tune_rpm_notch --table grid --jobs 8                 # choose them, tune data only
+python -m src.algorithm.tune_rpm_notch --table baselines --jobs 8 \
+    --sets baseline:all advanced:eval levels:eval challenge:eval             # run them once
+python -m src.algorithm.runtime_check --out reports/rpm_notch_runtime.md    # operations, memory, float32
 ```
 
 | Output | Content |

@@ -110,8 +110,8 @@ P(α) = (1 − α)² Pnn + 2α(1 − α) Pnl + α² Pll           (vibration pow
 
 Why this design:
 
-- **Gate by construction.** M3 is the band power of the whole flight, the sum of the window powers. If each window is 1 dB under B1, so is the flight.
-- **Guaranteed floor.** α = 1 gives notches followed by B1. That never leaves more vibration than B1, because the notches only remove power. Without any valid RPM the notches are off, and the blend of x and B1(x) still has at most B1's vibration (test `test_without_rpm_there_is_no_more_vibration_than_b1`).
+- **Gate checked locally, not proven.** M3 is the band power of the whole flight, close to the sum of the window powers, so keeping each window 1 dB under B1 aims at the gate. The 1 dB margin covers the difference between the internal estimate (band-pass, running mean) and the evaluator's Welch PSD. This held on every dataset we ran (all synthetic: COMMON, team, levels, challenge), but it is **not a guarantee**: section 7 gives two counterexamples.
+- **A floor in practice, not in theory.** α = 1 gives notches followed by B1. With fixed notches that leaves no more vibration than B1, because a notch only removes power. With notches that change or switch off and on during the flight it can leave more (section 7, RPM dropouts). Without any valid RPM the notches stay off and the output is a blend of x and B1(x). It stayed at or under B1 in our tests (`test_without_rpm_there_is_no_more_vibration_than_b1`), but this is not proven either: on the 60 Hz counterexample of section 7 without RPM it is 0.0005 dB above B1.
 - **Delay.** For slow motion the blend is delayed by about τ_notches + α · 2.25 ms. α is only as large as the vibration requires: 0 on COMMON (0.65 ms), 0.3 on average on team data (1.35–1.55 ms).
 - **Why not decide once.** The version before C1 chose the low-pass once, from the first second (hover). Hover is the quietest part of a flight: the motors are slow and broadband vibration grows with Ω². The figure shows α at 0–0.3 in hover and 0.4–0.65 during the manoeuvres. Deciding at hover only passes the gate on 6/20 tune datasets.
 
@@ -146,7 +146,7 @@ Tuned **only on the 20 team datasets with `group = tune`** (5 cases × t1–t4),
 | block | 2 ms | coefficients follow the RPM; 5 ms: M1 2.498 |
 | RPM below which a motor is off | 20 Hz | plan C2 |
 | notch floor | 30 Hz | 20 Hz is better with exact RPM (2.394) but worse with degraded RPM (2.623 vs 2.603); 50 Hz loses folded lines (2.541) |
-| low-pass branch | B1 filter (100 Hz gyro, 50 Hz accel) | keeps the guaranteed floor; 120 Hz: M1 2.513; 150 Hz cannot reach B1 (12/20) |
+| low-pass branch | B1 filter (100 Hz gyro, 50 Hz accel) | α = 1 then means notches + B1; 120 Hz: M1 2.513; 150 Hz cannot reach B1 (12/20) |
 | window | 0.25 s | follows the flight faster than 0.5 s (M1 2.483) or 1 s (2.488) |
 | margin | 1 dB | 0 dB fails on 9/20 (window power ≠ Welch power); 0.5 dB passes but with only 0.4 dB left in the worst case |
 
@@ -180,6 +180,24 @@ Tuning table (gyro, 20 tune datasets; "gate" counts M3 ≤ M3 of B1 and M2 ≤ 3
 Rejected earlier, before the table (fixed in the code):
 - bandwidth from the unfolded frequency: 19/20 (medium_alias t1_circle M2 = 3.64 ms);
 - `sosfilt` state not corrected when the coefficients change: 4.6 m/s² ringing on the accelerometer when the motors stop.
+
+### 5.1 Against comparison baselines (chosen on tune, evaluated once)
+
+Does each part of the method earn its place? Three baselines were chosen on the 20 team tune datasets only, frozen, then run once on the held-out data ([reports/rpm_notch_baselines.md](../reports/rpm_notch_baselines.md), full grid there). Mean gyro M1 (°/s) · mean M2 (ms) · gate:
+
+| Method | COMMON (4) | team eval (20) | levels eval (12) | challenge eval (32) |
+|---|---|---|---|---|
+| B1 | 0.194 · 2.23 · 4/4 | 2.536 · 2.46 · 20/20 | 1.461 · 2.52 · 12/12 | 2.213 · 2.52 · 32/32 |
+| **RPM-Notch** | **0.094 · 0.68 · 4/4** | **2.089 · 1.36 · 20/20** | **0.747 · 1.06 · 12/12** | **1.854 · 1.49 · 32/32** |
+| constant α = 0.5 (no running decision) | 0.161 · 1.81 · 4/4 | 2.150 · 1.92 · 20/20 | 1.152 · 1.95 · 12/12 | 1.918 · 1.93 · 27/32 |
+| fixed notches at hover speed, running α | 0.147 · 0.98 · 4/4 | 2.433 · 2.35 · 20/20 | 1.420 · 2.37 · 12/12 | 2.133 · 2.37 · 32/32 |
+| fixed notches at hover speed, α = 0.9 | 0.223 · 2.70 · 4/4 | 2.599 · 2.81 · 20/20 | 1.609 · 2.86 · 12/12 | 2.320 · 2.83 · 32/32 |
+| notches only (α = 0) | 0.094 · 0.68 · 4/4 | 2.116 · 0.81 · 0/20 | 0.682 · 0.84 · 8/12 | 1.713 · 0.82 · 8/32 |
+
+- **Tuned Butterworth = B1.** Over orders 1–4 and cut-offs 60–200 Hz, only order 2 at 90 or 100 Hz passes on all 20 tune datasets, and 100 Hz has the lower M1. Order 1 never leaves as little vibration as B1; orders 3–4 pass less often and add delay. This holds within Butterworth orders 1–4 and the cut-offs tried, and is partly by construction: the gate is M3 ≤ M3 of B1, so a 2nd-order filter above 100 Hz fails by definition.
+- **RPM tracking is worth it.** Notches frozen at the hover speed lose most of the gain (team eval 2.433 vs 2.089; COMMON 0.147 vs 0.094), because the motor speed changes during manoeuvres.
+- **The running decision is worth it.** A constant α has to be large enough for the worst tune flight, so it adds delay everywhere (1.9 ms instead of 1.4 ms) and still fails 5 of 32 challenge flights.
+- **Notches alone** (α = 0) fail the gate wherever broadband vibration is left (team eval 0/20, challenge eval 8/32). Their M1 is lower than RPM-Notch on levels (0.682 vs 0.747) and challenge (1.713 vs 1.854), slightly higher on team eval (2.116 vs 2.089).
 
 ## 6. Results (evaluated once)
 
@@ -272,10 +290,19 @@ Scorer of interface 0.2.4 (`src/evaluator/score.py`), gyro. Team data and levels
 
 ## 7. Limits
 
+Two counterexamples come first: they contradict claims made in earlier versions of this document. Both are synthetic signals (`tests/test_rpm_notch.py`, section (e)), but they show what can happen in flight.
+
+- **Motion that falls on a folded harmonic is removed.** The notch floor is 30 Hz, but the motion band is 0–80 Hz, so a folded harmonic between 30 and 80 Hz is notched together with any motion at that frequency. Example at fs = 1 kHz: motion = 60 Hz sine of amplitude 1, one motor at 313.3 Hz, whose 3rd harmonic (940 Hz) folds to 60 Hz. B1 keeps 0.945 of the 60 Hz motion, RPM-Notch keeps 0.000006. It does happen in our data: on `medium_alias` (1 kHz) 27–33 % of the 2 ms blocks of t1, t2 and e4 have a notch under 80 Hz (9 % on t3 at both 1 and 2 kHz). There the 30–80 Hz content at those frequencies is folded vibration, not motion, and notching it helps. Raising the floor to 80 Hz makes M1 worse on medium_alias (e4 8.21 → 10.08, t1 7.70 → 9.34, t2 8.11 → 9.98, t3 1.49 → 1.56 °/s; e1, e2, e3 and t4 are unchanged). The method cannot tell motion from a folded line at the same frequency; it assumes the motion has no strong component there.
+- **"Vibration ≤ B1" is not guaranteed.** On the same signal with a small 200 Hz line as the only vibration, RPM-Notch leaves M3 = −0.6 dB against −14.2 dB for B1. The strong 60 Hz motion leaks into the internal band-pass estimate of B1's vibration, so the target looks easy and α stays near 0 (mean 0.002). The evaluator's Welch PSD separates the two and sees the 200 Hz line almost untouched. If the RPM is also lost for 0.3 s of every second, the notches switch off and on. Their transients give +10.3 dB for RPM-Notch, and +0.8 dB even at α = 1 (notches + B1). The state correction of section 3.4 keeps the slow part consistent, not the oscillating part. On every dataset we ran (all synthetic) the gate passed, but the cross-test may find a case where it fails.
+- **Where the COMMON gain comes from.** The mean gyro M1 drops from 0.194 (B1) to 0.094 °/s (−51 %). The `demo` dataset alone gives 85 % of the total absolute reduction (0.505 → 0.166). Without demo the mean M1 goes from 0.091 to 0.070 °/s, about −22 % (per dataset: circle −18 %, hover −4 %, line −37 %). The method beats B1 on all four.
+- **Degraded RPM on COMMON.** With degraded RPM the gyro M1 is above B1 on hover (0.0869 vs 0.0710 °/s) and about equal on circle (0.0848 vs 0.0844). The gain then comes from line and demo.
+
 - **Broadband vibration.** Notches remove lines only. On team data α ≈ 0.3 on average, so part of the B1 delay comes back (M2 1.35–1.55 ms instead of 0.65 ms). M1 is 10–38 % lower than B1 (heavy −10 %, light −38 %), but on light and medium B0 has an even lower M1. M1 only looks at 0–80 Hz, where a filter can only add delay; B0 fails the gate everywhere.
-- **140 Hz frame resonance.** It amplifies the broadband vibration ×4 just above the 100 Hz cut-off, where B1 attenuates only about 7 dB, and no notch targets it. A next step would be a dynamic notch on the largest peak left after the RPM notches, from a running spectrum of the last 0.5 s (as Betaflight and PX4 do). It would remove most of this power for about 0.3 ms of delay instead of raising α.
+- **140 Hz frame resonance.** It amplifies the broadband vibration ×4 just above the 100 Hz cut-off, where B1 attenuates only about 7 dB, and no notch targets it. A next step would be a dynamic notch on the largest peak left after the RPM notches, from a running spectrum of the last 0.5 s (as Betaflight and PX4 do). It would remove most of this power for about 0.3 ms of delay instead of raising α. We tried it after the final version as a prototype, not merged into main (one peak above 200 Hz, Q = 5, tuned on tune data, evaluated once): better on challenge cases with high-frequency vibration (fast motion M1 1.78 → 1.61, strong odd orders 1.57 → 1.50, 260 Hz resonance 1.25 → 1.21), worse on COMMON (0.0943 → 0.0993), team eval (2.089 → 2.109) and levels (0.747 → 0.780). Not adopted: the remaining error is mostly broadband vibration, which only a low-pass removes.
 - **Aliasing (fs = 1 kHz).** Folded lines are notched (M1 3.22 vs 3.90 °/s for B1), but folded broadband vibration lands in 0–80 Hz and nothing causal can separate it from the motion. With degraded RPM the gain is smaller (3.69), because the RPM error is multiplied by k and the alias of a high harmonic moves fast.
 - **Vibration not at the harmonics but RPM present.** α goes to 1 and the delay becomes 0.65 + 2.25 ≈ 2.9–3.1 ms (row "notches + B1 always": max 3.05 ms). On another team's data with mostly broadband vibration, M2 could then exceed 3 ms. To watch in the cross-test.
 - **α without vibration.** With no in-band power at all (a synthetic signal without noise), the decision compares two numbers close to 0 and α can take any value in [0, 1]. Harmless: the output stays between the notched signal and notches + B1.
-- **Accelerometer.** Not tuned. On COMMON its M1 is slightly above B1-acc (0.0135 vs 0.0121 m/s²): with α = 0 the white noise between 50 and 80 Hz is not filtered.
+- **Accelerometer.** Not tuned. On COMMON its M1 is above B1-acc (0.0135 vs 0.0121 m/s², +12 %; worse on 3 of 4 datasets, better only on demo; with degraded RPM 0.0158, worse on 4 of 4). With α = 0 the white noise between 50 and 80 Hz is not filtered. The accelerometer gains on delay (M2 1.3–1.7 ms vs 4.4–5.3 ms for B1), not on error.
 - **Model.** The lines are assumed at k · f_m with k = 1, 2, 3, as in both generators. A real airframe may have other orders (blade-pass with 2 or 4 blades, bearing tones). Runtime: 0.7 s per sensor for a 30 s flight at 2 kHz (Python loop over 2 ms blocks).
+- **On a flight controller (counted, not measured).** [reports/rpm_notch_runtime.md](../reports/rpm_notch_runtime.md): 26 biquads per axis (12 notches, 2 low-passes, 3 × 4 band-pass sections of the running decision), about 1,550 flops per sample for gyro + accelerometer, 3.1 Mflop/s at 2 kHz. The 0.25 s ring buffers of the running means need 48 kB in float32 at 2 kHz, far more than the filter states (1.3 kB); an exponential average would remove them but changes the decision (not tested). The whole method rerun in float32, with ring-buffer running sums as a microcontroller would compute them, gives the same M1 and M3 as float64 to the digits reported, for the gyro and the accelerometer (largest differences in the report). Streaming: the output up to sample k does not change when anything after k changes (test `test_output_before_k_does_not_depend_on_samples_after_k`), so a sample-by-sample run gives the same output. Not measured: execution time and worst case on a real microcontroller. M2 is the signal delay, not the computing time.
+- **Generated data.** The vibration in our data is generated from motor harmonics, the same model the notches use, which favours the method. The challenge cases (other orders, resonances, damage, late RPM) reduce this but come from the same simulator. In the advanced set, `heavy` and `heavy_sat` differ only in the accelerometer range, so their gyro results are identical: 16 distinct gyro signals among the 20 eval datasets, not 20. Level L2 is built from the same effects as team `medium`, and its gyro results agree to about 4 digits (eval M1 1.2283 vs 1.2283 °/s for RPM-Notch): the levels add L0 and L1, not a third independent set.

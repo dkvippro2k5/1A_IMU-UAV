@@ -172,7 +172,7 @@ if (R && R.methods.includes(TEAM)){
   txt(b, 36, 37, '8', {'text-anchor':'end', 'font-size':11, fill:'#4A5A70'}); txt(b, 36, 151, '0', {'text-anchor':'end', 'font-size':11, fill:'#4A5A70'});
   txt(b, 60, 16, '■ B1', {fill:'#E0601C', 'font-weight':600}); txt(b, 120, 16, '■ RPM-Notch', {fill:'#257DE0', 'font-weight':600});
   const weak = groups.filter(g => G[g][TEAM] && G[g][TEAM].pass < G[g][TEAM].n);
-  document.getElementById('limit').innerHTML = (weak.length ? '<b>Limit:</b> gate fails on some team data. ' : 'Gate passed everywhere. ') + '<b>Price:</b> broadband vibration is not tied to the motors, so α adds some low-pass back: delay ≈ 1.4 ms on team data (0.7 ms on COMMON).';
+  document.getElementById('limit').innerHTML = (weak.length ? '<b>Limit:</b> gate fails on some team data. ' : 'Gate passed on all data tested (not guaranteed). ') + '<b>Price:</b> broadband vibration is not tied to the motors, so α adds some low-pass back: delay ≈ 1.4 ms on team data (0.7 ms on COMMON).';
   document.getElementById('stamp').textContent = `numbers: web/build_web.py, ${R.built}, ${R.commit}`;
 }
 </script>

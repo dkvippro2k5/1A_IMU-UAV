@@ -204,11 +204,12 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
     <div class="card">
       <h4>Design decisions</h4>
       <ul class="tight">
-        <li><b>Causal</b>: the notch coefficients of each 2 ms block use the motor speed up to the block start only; filter states are carried between blocks and corrected when the coefficients change, so switching a notch adds no transient. The decision uses past samples only.</li>
+        <li><b>Causal</b>: the notch coefficients of each 2 ms block use the motor speed up to the block start only; filter states are carried between blocks and corrected when the coefficients change, so switching a notch adds no transient to the slow motion (vibration still rings, see known limits). The decision uses past samples only.</li>
         <li><b>Aliasing</b>: centres are folded with f → |f − f<sub>s</sub>·round(f / f<sub>s</sub>)|, and the bandwidth comes from the folded frequency, so the 1 kHz case is handled; a centre below 30 Hz (motion band) or above 0.49 f<sub>s</sub> is skipped.</li>
         <li><b>Broadband vibration</b> cannot be notched. The running decision adds only as much low-pass as needed to stay 1 dB below B1 over the last 0.25 s: α = 0 on COMMON (lines only), higher during manoeuvres with broadband vibration. A single decision taken in the first second (hover) passed the gate on only 6 of 20 tune flights.</li>
-        <li><b>Robustness</b>: <code>fs</code> from <code>meta</code>. A motor below 20 Hz or with a non-finite speed has its notches off in that block only. Without any <code>motor_speed</code> the notches are off and the blend of input and B1 still leaves no more vibration than B1. Also run with degraded RPM (2 ms late, 1 % noise).</li>
+        <li><b>Robustness</b>: <code>fs</code> from <code>meta</code>. A motor below 20 Hz or with a non-finite speed has its notches off in that block only. Without any <code>motor_speed</code> the notches are off and the output is a blend of input and B1, close to B1's vibration. Also run with degraded RPM (2 ms late, 1 % noise).</li>
         <li><b>Tuning</b>: parameters chosen on team <code>tune</code> flights only (20 datasets); COMMON, <code>eval</code> and the levels were run once, after the choice.</li>
+        <li><b>Known limits</b> (two synthetic counterexamples, kept as tests): motion that falls exactly on a folded harmonic between 30 and 80 Hz is notched away with it; and staying under B1 is aimed at, not guaranteed: strong motion can fool the internal vibration estimate, and notches switching off and on (RPM dropouts) ring. The gate passed on every dataset we ran. On COMMON, <code>demo</code> gives 85 % of the M1 gain (without it about −22 % instead of −51 %), and the accelerometer error is above B1 (it gains on delay only).</li>
       </ul>
       <table id="paramTable" style="margin-top:8px"></table>
       <p class="note">Details: <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/algorithm.md">algorithm document</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/reports/rpm_notch_tuning.md">tuning table</a> · code <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/src/algorithm/rpm_notch.py"><code>src/algorithm/rpm_notch.py</code></a>.</p>
@@ -283,7 +284,7 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
         <li>Run the algorithm <b>unchanged</b> on every dataset received.</li>
         <li>Score with the shared scorer; report per dataset <b>pass / fail</b> of the gate, the <b>cause</b> of a failure and the <b>proposed fix</b>.</li>
       </ol>
-      <p class="note">Expected weak points: vibration that is not at the motor harmonics makes α rise towards 1, and the delay towards 0.65 + 2.25 ≈ 2.9 ms, close to the 3 ms gate; late or coarse RPM telemetry also adds delay (our challenge data 0.4.0, RPM 10 ms late at 100 Hz: about 2.2 ms).</p>
+      <p class="note">Expected weak points: vibration that is not at the motor harmonics makes α rise towards 1, and the delay towards 0.65 + 2.25 ≈ 2.9 ms, close to the 3 ms gate; late or coarse RPM telemetry also adds delay (our challenge data, RPM 10 ms late at 100 Hz: about 2.2 ms); RPM dropouts and strong motion near a folded harmonic can break the gate (known limits above).</p>
     </div>
     <div class="card">
       <h4>Results</h4>

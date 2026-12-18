@@ -4,8 +4,10 @@ Causality of every method, including the RPM input, is tested in test_algorithm.
 (a) the notches remove the motor lines and follow the RPM, with frequency folding;
 (b) C2: notches are switched off only in the blocks where a motor is stopped or its RPM is missing;
 (c) C1: the running decision adds low-pass only when the notches alone leave more vibration than B1,
-    and never leaves more than B1 (guaranteed floor), also without any RPM;
-(d) the degraded RPM follows interface rule 5; the runner writes the method meta.
+    and stays under B1 on these signals, also without any RPM;
+(d) the degraded RPM follows interface rule 5; the runner writes the method meta;
+(e) known limits (docs/algorithm.md section 7): two counterexamples, kept so that the docs do not promise
+    more than the method does. If a change of the method makes one of them fail, update section 7.
 """
 import json
 import sys
@@ -187,3 +189,46 @@ def test_runner_writes_the_method_meta(tmp_path):
             m = json.loads(str(z["meta"]))
             assert z["gyro_filt"].shape == (n, 3) and np.isfinite(z["gyro_filt"]).all()
         assert m["method_name"] == name and m["uses_rpm"] is True
+
+
+# ------------------------------------------------------------------ (e) known limits (counterexamples)
+def _alias_counterexample(fs=1000.0, seconds=5.0):
+    """Motion: 60 Hz sine, amplitude 1. One motor at 940/3 Hz: its 3rd harmonic (940 Hz) folds to 60 Hz at 1 kHz.
+    A small 200 Hz line is the only vibration in the M3 band."""
+    t = np.arange(int(seconds * fs)) / fs
+    motion = np.sin(2 * np.pi * 60 * t)
+    x = np.repeat((motion + 0.01 * np.sin(2 * np.pi * 200 * t))[:, None], 3, axis=1)
+    w = 2 * np.pi * np.tile([940 / 3, 280, 290, 300], (len(t), 1))
+    return t, x, w, fs
+
+
+def _amp_60(t, y):
+    c = y[:, 0] * np.exp(-2j * np.pi * 60 * t)
+    return 2 * abs(c[500:-500].mean())
+
+
+def test_known_limit_motion_at_a_folded_harmonic_is_removed():
+    """notch_min_hz = 30 Hz is below the 80 Hz motion band: a folded harmonic that lands at 30-80 Hz is notched,
+    and motion at that frequency goes with it. B1 keeps it. (On the team data the 30-80 Hz content at those
+    frequencies is folded vibration, and raising the floor to 80 Hz makes M1 worse: docs section 7.)"""
+    t, x, w, fs = _alias_counterexample()
+    y = filter_sensor(x, rpm_hz(w, fs), fs, "gyro")
+    assert _amp_60(t, b1_lowpass(x, B1_FC_HZ["gyro"], fs)) > 0.9
+    assert _amp_60(t, y) < 0.01
+
+
+@pytest.mark.parametrize("dropout", [False, True])
+def test_known_limit_vibration_under_b1_is_not_guaranteed(dropout):
+    """The running decision does not guarantee M3 <= M3 of B1.
+    Without dropout: strong 60 Hz motion leaks into the internal band-pass estimate of B1's vibration, the target
+    looks easy and alpha stays near 0, while the evaluator (Welch) sees the 200 Hz line almost untouched.
+    With RPM lost 0.3 s of every second: notches switch off and on, and their transients exceed B1 even at
+    alpha = 1 (notches + B1), so the 'alpha = 1 is never worse than B1' argument does not hold either."""
+    t, x, w, fs = _alias_counterexample()
+    if dropout:
+        w[np.arange(len(t)) % int(fs) >= 700] = 0
+    y, d = filter_sensor(x, rpm_hz(w, fs), fs, "gyro", details=True)
+    m3_b1 = compute_m3(b1_lowpass(x, B1_FC_HZ["gyro"], fs), x, fs)["value"]
+    assert compute_m3(y, x, fs)["value"] > m3_b1 + 10
+    if dropout:
+        assert compute_m3(d["lowpassed"], x, fs)["value"] > m3_b1

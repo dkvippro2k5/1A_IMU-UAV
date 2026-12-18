@@ -4,7 +4,8 @@
         --data data --out artifacts/results
 
 Writes into --out:
-    summary.md      gyro and accel tables, one row per COMMON dataset, per team case and per generator level
+    summary.md      gyro and accel tables, one row per COMMON dataset, per team case, per generator level and
+                    per challenge case; then tune and eval apart, and the rows the scorer could not score
     fig_time.png       gyro, true vs measured vs every selected method
     fig_psd.png        gyro PSD with the LP80/M1 and M3 bands
     fig_tradeoff.png   M2 vs M3 with the per-dataset B1 gate
@@ -49,12 +50,25 @@ def group_of(dataset: str) -> str:
         return f"team {parts[1]}"
     if parts[0] == "levels" and len(parts) >= 3:
         return f"level {parts[1]}"
+    if parts[0] == "challenge" and len(parts) >= 3:
+        return f"challenge {parts[1]}"
     return dataset
+
+
+def split_of(dataset: str, data: Path | None) -> str:
+    """'tune' or 'eval' from the dataset's meta (COMMON has none: ''). Needs the data folder."""
+    if data is None:
+        return ""
+    path = Path(data) / f"{dataset}_input.npz"
+    if not path.is_file():
+        return ""
+    with np.load(path) as z:
+        return json.loads(str(z["meta"])).get("group", "") or ""
 
 
 def group_sort_key(g: str):
     kind, _, name = g.partition(" ")
-    order = {"COMMON": 0, "level": 1, "team": 2}.get(kind, 3)
+    order = {"COMMON": 0, "level": 1, "team": 2, "challenge": 3}.get(kind, 4)
     sub = CASE_ORDER.index(name) if kind == "team" and name in CASE_ORDER else 0
     return order, sub, name
 
@@ -88,7 +102,50 @@ def gate_row(rows: list[dict]) -> dict | None:
     return next((r for r in rows if r["dataset"] == "BASELINE_AVERAGE"), None)
 
 
-def write_summary(rows_by_method: dict[str, list[dict]], out: Path) -> Path:
+def split_table(rows_by_method: dict[str, list[dict]], data: Path | None) -> list[str]:
+    """Gyro M1 and gate per group, tune and eval apart (the parameters were chosen on tune only)."""
+    if data is None:
+        return []
+    split = {}
+    acc = defaultdict(lambda: defaultdict(list))        # (group, part) -> method -> rows
+    for method, rows in rows_by_method.items():
+        for r in rows:
+            if r["sensor"] != "gyro" or r["dataset"] == "BASELINE_AVERAGE" or r["error"]:
+                continue
+            if r["dataset"] not in split:
+                split[r["dataset"]] = split_of(r["dataset"], data)
+            if split[r["dataset"]]:
+                acc[(group_of(r["dataset"]), split[r["dataset"]])][method].append(r)
+    if not acc:
+        return []
+    methods = list(rows_by_method)
+    head = ["Group", "part", "n"] + [f"M1 {m} (°/s)" for m in methods] + [f"gate {m}" for m in methods]
+    lines = ["## Tune and eval apart (gyro)", "",
+             "Parameters of the team method were chosen on `tune` datasets only; `eval` is the held-out part. "
+             "The tables above mix both.", "",
+             "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    for (g, part) in sorted(acc, key=lambda k: (group_sort_key(k[0]), k[1] != "tune")):
+        per = acc[(g, part)]
+        n = max(len(v) for v in per.values())
+        cells = [g, part, str(n)]
+        cells += [f"{np.mean([float(r['M1']) for r in per[m]]):.4f}" if per.get(m) else "" for m in methods]
+        cells += [f"{sum(r['eligible'] == 'yes' for r in per[m])}/{len(per[m])}" if per.get(m) else ""
+                  for m in methods]
+        lines.append("| " + " | ".join(cells) + " |")
+    return lines + [""]
+
+
+def error_lines(rows_by_method: dict[str, list[dict]]) -> list[str]:
+    """Rows the scorer could not score are left out of every mean; list them instead of dropping them silently."""
+    errs = [(m, r["dataset"], r["sensor"], r["error"]) for m, rows in rows_by_method.items() for r in rows
+            if r["error"] and r["dataset"] != "BASELINE_AVERAGE"]
+    if not errs:
+        return ["No scoring errors: every mean above uses all its datasets.", ""]
+    return (["## Rows with scoring errors (left out of the means)", "", "| Method | dataset | sensor | error |",
+             "|---|---|---|---|"] + [f"| {m} | {d} | {s} | {e} |" for m, d, s, e in errs] + [""])
+
+
+def write_summary(rows_by_method: dict[str, list[dict]], out: Path, data: Path | None = None) -> Path:
     unit = {"gyro": "°/s", "acc": "m/s²"}
     lines = ["# Evaluation results",
              "",
@@ -120,16 +177,22 @@ def write_summary(rows_by_method: dict[str, list[dict]], out: Path) -> Path:
                 cells += [f"{per[m]['eligible']}/{per[m]['n']}" if m in per else "" for m in methods]
             lines.append("| " + " | ".join(cells) + " |")
         lines.append("")
-    lines += ["## Ranking gate on the COMMON datasets (gyro)", "",
-              "| Method | mean M1 (°/s) | ranked | note |", "|---|---|---|---|"]
+    has_common = any(r["dataset"].startswith("baseline/") for rows in rows_by_method.values() for r in rows)
+    lines += ["## Ranking gate on the COMMON datasets (gyro)", ""]
+    if has_common:
+        lines += ["| Method | mean M1 (°/s) | ranked | note |", "|---|---|---|---|"]
+    else:
+        lines += ["COMMON (`data/baseline`) was not part of this run: no ranking here."]
     for m, rows in rows_by_method.items():
         g = gate_row(rows)
-        if g:
+        if g and has_common:
             m1 = f"{float(g['M1']):.4f}" if g["M1"] else ""
             lines.append(f"| {m} | {m1} | {g['eligible']} | {g['error']} |")
     lines += ["",
               "M2 = n/a: on COMMON `hover` (gyro and accel) and team `t3_vertical_osc` (gyro) the true motion is zero, "
               "so no delay can be measured; there the gate checks M3 only (interface 0.2.4).", ""]
+    lines += split_table(rows_by_method, data)
+    lines += error_lines(rows_by_method)
     path = out / "summary.md"
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
@@ -331,7 +394,7 @@ def fig_tradeoff(rows_by_method: dict[str, list[dict]], out: Path) -> Path:
 def make_report(scores: dict[str, Path], data: Path, submissions: dict[str, Path], out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     rows = {m: read_scores(p) for m, p in scores.items()}
-    written = [write_summary(rows, out)]
+    written = [write_summary(rows, out, data)]
     if submissions and _resolve_plot_dataset(data, submissions, rows) is not None:
         written += [fig_time(data, submissions, rows, out), fig_psd(data, submissions, rows, out)]
     written.append(fig_tradeoff(rows, out))
