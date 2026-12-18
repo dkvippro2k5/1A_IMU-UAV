@@ -5,8 +5,8 @@ Examples::
     python -m src.crosstest --data data/other-team --methods b1
     python -m src.crosstest --data data/other-team --methods b1 rpm_notch
 
-Each method is run unchanged. If an RPM-dependent method is selected but a dataset has no
-``motor_speed``, B1 is run for that dataset and the fallback is recorded in the CSV.
+Each method is run unchanged, also on a dataset without ``motor_speed``: an RPM method then runs
+without RPM (RPM-Notch switches its notches off and keeps its low-pass decision), and the CSV says so.
 """
 from __future__ import annotations
 
@@ -98,11 +98,10 @@ def cross_test(data: Path, methods: list[str], out_csv: Path) -> tuple[list[dict
                 try:
                     meta = _metadata(input_path)
                     fs = float(meta["fs"])
-                    actual = "b1" if uses_rpm and not _has_motor_speed(input_path) else requested
-                    note = ("missing motor_speed; ran B1 fallback" if actual == "b1" and requested != "b1"
-                            else "")
-                    run(actual, [input_path], submission, verbose=False)
-                    execution[label] = (METHODS[actual][0], note)
+                    note = ("no motor_speed in the data; method run without RPM"
+                            if uses_rpm and not _has_motor_speed(input_path) else "")
+                    run(requested, [input_path], submission, verbose=False)
+                    execution[label] = (requested_name, note)
                 except Exception as exc:
                     fs = meta.get("fs", "")
                     message = f"{label}: {exc}"

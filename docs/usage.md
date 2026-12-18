@@ -93,7 +93,7 @@ python -m src.crosstest --data /path/to/other-team/data --methods b1 rpm_notch
 
 The report defaults to `artifacts/results/crosstest.csv`; choose another path with `--out`. It has one row per
 method and dataset, the gyro gate result, M0–M3 for both sensors, sampling rate, and a reason for a failure or
-fallback. An RPM-dependent method uses B1 for a dataset missing `motor_speed`, with the fallback stated in
-the reason. Available methods are listed by `python -m src.crosstest --help`.
+missing input. Every method runs unchanged: on a dataset without `motor_speed` an RPM method runs without
+RPM (RPM-Notch switches its notches off and keeps its low-pass decision), and the reason column says so. Available methods are listed by `python -m src.crosstest --help`.
 
 Tests: `python -m pytest tests`.
