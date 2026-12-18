@@ -10,7 +10,7 @@ Generates data from real NeuroBEM flights and writes them in the UAV-IMU-COMMON 
 | `common_format.py` | converts to the COMMON format (motor order, quaternion, world-frame velocity), writes/reads `_input`/`_truth` pairs |
 | `make_data.py` | generates every case into `data/advanced/`, writes `MANIFEST.sha256` and the summary table |
 | `levels.py` | generator levels L0–L2 (baseline and upgrades, one effect added per level) into `data/levels/` |
-| `challenge.py` | challenge data 0.4.0 for the cross-test (faulty RPM telemetry, drifting resonance) into `data/challenge/` |
+| `challenge.py` | challenge data 0.5.0 for the cross-test (faulty RPM telemetry, drifting resonance, damaged propeller, other vibration orders, throttle punches, fast motion, resonance sweep, strong orders, gyro saturation) into `data/challenge/` |
 | `plot_check.py` | check figures and RPM-tracking measurement, saved in `artifacts/raw_check/` |
 | `export_viewer.py`, `export_compare.py` | export data for the viewer pages in `artifacts/` |
 | `paths.py` | paths and case list |

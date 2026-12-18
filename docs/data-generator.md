@@ -11,7 +11,7 @@ The team's generator produces synthetic quadrotor flights in the file format of 
 | White sensor noise | Broadband vibration, frame resonance |
 | | Real sensor: bias and drift, on-chip low-pass, 16-bit quantization, range limit |
 | | Edge cases: aliasing (1 kHz, no anti-alias filter), accelerometer saturation |
-| | **Challenge 0.4.0:** faulty RPM telemetry, drifting resonance |
+| | **Challenge 0.5.0:** faulty RPM telemetry, drifting resonance, damaged propeller, vibration at other orders (normal and strong), throttle punches, fast motion, resonance sweep, gyro saturation |
 
 All data are synthetic. NeuroBEM and INSANE flight data were used only as references for realistic ranges (RPM, motion, vibration level); no recorded data enters the files.
 
@@ -109,36 +109,44 @@ Truth file keys: `*_vib` = vibration as it appears in `*_meas` (after the low-pa
 | L3 | real sensor: bias, drift, quantization, range (= case `medium`) |
 | L4 | aliasing, saturation (= `medium_alias`, `heavy_sat`) |
 
-**Challenge 0.4.0** (`data/challenge/<case>/`, base `medium`, 8 maneuvers each). Written for the cross-test: effects that a filter on a real drone must survive and that the shared baseline does not contain.
+**Challenge 0.5.0** (`data/challenge/<case>/`, base `medium`). Written for the cross-test: effects that a filter on a real drone must survive and that the shared baseline does not contain. All cases except `throttle_punch` and `fast_motion` use the 8 maneuvers of data 0.3.0; `throttle_punch` and `fast_motion` have 4 maneuvers of their own (2 tune, 2 eval), defined in `flight_model.CHALLENGE_MANEUVERS` and not part of data 0.3.0. Version 0.4.0 had only the first two cases.
 
 | Case | Effect | Why it is realistic | What it tests |
 |---|---|---|---|
 | `rpm_telemetry` | `motor_speed` is ESC telemetry: 10 ms late, updated at 100 Hz and held between updates, 1 % noise per update, three 0.3 s drop-outs where all motors read 0. The vibration still follows the real speed (truth key `motor_speed_true`) | RPM comes from ESC telemetry (bidirectional DShot or serial), which is delayed, slower than the IMU and loses frames | methods that use RPM: tracking with stale values, detecting and surviving invalid telemetry |
 | `resonance_drift` | frame resonance centred at 170 + 50 sin(2π t / 20 s) Hz, moving between 120 and 220 Hz, instead of fixed at 140 Hz | frame modes shift with temperature, battery and payload; here exaggerated to make the effect visible within one flight | filters tuned once (fixed notch, calibration at start) |
+| `prop_damage` | the front-right motor (`motor_speed` column 1) vibrates 4 times more than the three others, on every harmonic (`VibSpec.motor_gain`) | a chipped or unbalanced propeller is the most common cause of a sudden vibration increase | methods that assume four equal motors, or that size one filter for the average motor |
+| `other_orders` | vibration at orders 1, 2, 3, 4, 6 and 3.6 of each motor speed (relative amplitudes 1, 0.35, 0.5, 0.4, 0.25, 0.3); at hover the 6th order (≈ 1.3 kHz) is above the output Nyquist frequency and is partly folded after the on-chip filter | 2- and 4-blade propellers put lines at 2× and 4×; a bearing defect gives a line at a non-integer order | methods that only notch k = 1, 2, 3 (including the team's RPM-Notch) |
+| `throttle_punch` | maneuvers `p1_punch_circle`, `p2_dash_punch` (tune), `p3_punch_lemniscate`, `p4_mixed` (eval): throttle punches where all motors go up by about 250 Hz in 0.2 s (data 0.3.0: at most about 180 Hz), a gentle stop, a gentle descent and a hard brake; horizontal dashes. Built with C4 velocity steps (`Maneuver.v_steps`) | a pilot "punching out" or catching a fall | filters that follow the RPM (they must move fast and far), and the vibration level that jumps with Ω² |
+| `fast_motion` | maneuvers `f1_fast_1_4hz`, `f2_fast_3_6hz` (tune), `f3_fast_1_4hz`, `f4_fast_3_6hz` (eval): random multisine in x and y at 1.5–4 Hz or 3–6 Hz, body rates up to about 200 °/s; 60–96 % of the true gyro power is above 3 Hz (data 0.3.0: at most 3 %) | aggressive manual flying | delay: the error on the true motion grows with its frequency, so a lagging filter loses much more M1 here |
+| `resonance_sweep` | a strong, wide frame mode at 260 Hz (gain 8, Q 6) instead of 140 Hz (gain 4, Q 8): above hover speed, so the first motor harmonic sweeps through it when the throttle rises; it also amplifies the broadband vibration | stiff small frames have modes in the motor range; a mode that the motors cross is what pilots hear as a "resonance" during punches | the delay a method must accept when most of the vibration is not at the motor lines |
+| `strong_orders` | orders 1, 2, 3, 4, 6 and 3.6 with relative amplitudes 1, 0.35, 0.5, 1.2, 0.8, 1.0: the lines a 3-harmonic notch bank does not cover are as strong as the fundamental | 4-blade propellers make a strong 4× line; damaged bearings make strong non-integer tones | methods built around k = 1, 2, 3 only |
+| `gyro_saturation` | case `heavy` with the gyro range at ±500 °/s instead of ±2000 °/s; fast rotation and vibration peaks are clipped (`meta.summary.gyro_sat_frac`, 7.4 % of the samples in `t2_line_osc`) | a range left too small in the flight-controller configuration | clipping creates lines and noise that follow no motor and removes part of the true motion |
 
-`meta.challenge` gives the effect, its parameters and, for `rpm_telemetry`, the drop-out times; `meta.version` = `uav-imu-challenge 0.4.0`. The telemetry parameters are typical hobby-ESC values, not measured.
+`meta.challenge` gives the effect, its parameters and, for `rpm_telemetry`, the drop-out times; `meta.version` = `uav-imu-challenge 0.5.0`. The telemetry, damage and order parameters are orders of magnitude, not measured. Every challenge maneuver is checked to be flyable (all motors within 40–470 Hz); the punch and fast maneuvers are limited by the yaw and roll torque the motors can give, which is why they combine punches with only small horizontal motion.
 
 ## 7. Regenerate and check
 
 ```bash
 python -m src.data_generator.make_data      # data/advanced (0.3.0), ~0.8 GB
 python -m src.data_generator.levels         # data/levels, ~0.5 GB
-python -m src.data_generator.challenge      # data/challenge (0.4.0)
+python -m src.data_generator.challenge      # data/challenge (0.5.0), ~0.8 GB
 cd data/<folder> && sha256sum -c MANIFEST.sha256
 ```
 
-Seeds are fixed, so the same code produces bit-identical arrays. Adding the challenge effects did not change data 0.3.0 (checked by regenerating `medium/t1_circle`: identical `gyro_meas`, `acc_meas`, `motor_speed`). Data files are not in git; download from Drive `Projects/Project-1/Team-01/` or regenerate.
+Seeds are fixed, so the same code produces the same files byte for byte. The generators rewrite `MANIFEST.sha256`, so to check that nothing changed compare it with git afterwards (`git diff data/advanced/MANIFEST.sha256` must be empty); `sha256sum -c` on a fresh run alone proves nothing. Fields added to `VibSpec` after data 0.3.0 are left out of the file metadata while they keep their default value, and `tests/test_challenge.py` regenerates one file of data 0.3.0 and one of the levels and compares them with the committed manifests. (Between 17/12 and 18/12 the metadata of a regenerated 0.3.0 file contained two extra resonance-drift fields; the signals were identical. Fixed in data 0.5.0.) Data files are not in git; download from Drive `Projects/Project-1/Team-01/` or regenerate.
 
 ## 8. Checks
 
 - **Motion** (`tests/test_flight_model.py`): integrating gyro and accel alone gives back attitude (< 0.1°), velocity and position (< 5 mm); hover equilibrium; mixer round trip; motor order and roll sign after conversion to COMMON; clean motion has ≤ 10⁻⁶ of its power above 30 Hz.
 - **Vibration and sensor** (`tests/test_generator.py`): peaks at the motor orders; amplitude ∝ Ω²; a chirp follows the RPM; aliasing lands where predicted; noise density after the sensor; saturation flagged and clipped; broadband ∝ Ω²; resonance peak; COMMON keys, shapes and `meas = true + vib + noise`.
-- **Challenge** (`tests/test_challenge.py`): drift 0 reproduces the fixed resonance exactly; the drifting peak is at 220 Hz and 120 Hz at the expected times; telemetry delay, hold, noise and drop-outs; the format and the true speed are kept.
+- **Challenge** (`tests/test_challenge.py`): data 0.3.0 and the levels regenerated byte for byte against the committed manifests; drift 0 reproduces the fixed resonance exactly; the drifting peak is at 220 Hz and 120 Hz at the expected times; telemetry delay, hold, noise and drop-outs; the damaged motor's lines are exactly 4 times larger and it is front-right in COMMON order; lines at orders 4, 6 and 3.6 with the set amplitudes and none at 5; punch maneuvers change the mean motor speed by more than 220 Hz in 0.2 s (data 0.3.0: below 200 Hz); fast maneuvers have more than half of their gyro power above 3 Hz (data 0.3.0: below 5 %); the 260 Hz resonance multiplies its frequency by 8 and leaves 40 Hz unchanged; `gyro_saturation` clips at ±500 °/s (within the filter overshoot) and reports the clipped fraction.
 - **Against references**: vibration peaks track the RPM (median offset 1.0–6.4 Hz per maneuver); motor range 59–406 Hz vs 61–437 Hz in NeuroBEM; vibration ∝ RPM^1.92 in INSANE, which supports A ∝ Ω²; real vibration at ≈ 197 Hz (INSANE) ≈ 14 m/s² RMS, between `medium` and `heavy`.
 
 ## 9. Limits
 
 - **Not calibrated against a real sensor:** vibration amplitude, harmonic ratios, resonance frequency and gain, telemetry parameters.
+- **Clipping:** the signal is clipped before the on-chip low-pass, whose overshoot can then exceed the range by a few percent (2.4 % in `gyro_saturation/t2_line_osc`); a real 16-bit output register stops exactly at the range. Kept so that `heavy_sat` (data 0.3.0) does not change.
 - **Not simulated:** phase correlation between gyro and accel vibration, 1/f noise, axis misalignment, scale-factor error, dropped IMU samples, temperature effects on the IMU.
 - **Idealised motion:** perfect tracking, no wind, no motor lag, no controller corrections; the shared COMMON data cover the closed-loop case.
 - `p_ref = p` and a single segment (a real flight has no reference trajectory).

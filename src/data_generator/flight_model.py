@@ -101,6 +101,10 @@ class Maneuver:
     z: tuple = ()
     yaw: tuple = ()             # sine terms in rad
     yaw_rate: float = 0.0       # rad/s, constant spin added inside the envelope
+    # Velocity steps (challenge data): (axis, t0 [s], width [s], dv [m/s]), each a C4 step of the velocity, added
+    # outside the envelope. A short width gives a hard punch of thrust, a long one a gentle stop. The steps of each
+    # axis must sum to zero so that the flight ends in hover. Empty for the maneuvers of data 0.3.0.
+    v_steps: tuple = ()
 
     def evaluate(self, t):
         """p, v, a (3, N) each, and yaw psi (N,), all inside the C4 envelope."""
@@ -109,6 +113,14 @@ class Maneuver:
         for i, terms in enumerate((self.x, self.y, self.z)):
             q = _sines(t, terms)
             pva[:, i] = [e[0] * q[0], e[1] * q[0] + e[0] * q[1], e[2] * q[0] + 2 * e[1] * q[1] + e[0] * q[2]]
+        if self.v_steps:
+            v_add, a_add = np.zeros((3, len(t))), np.zeros((3, len(t)))
+            for axis, t0, width, dv in self.v_steps:
+                st = _smooth_step(t, t0, width)
+                v_add[axis] += dv * st[0]
+                a_add[axis] += dv * st[1]
+            p_add = np.concatenate([np.zeros((3, 1)), np.cumsum((v_add[:, 1:] + v_add[:, :-1]) / 2, axis=1) * (t[1] - t[0])], axis=1)
+            pva += [p_add, v_add, a_add]
         on = _smooth_step(t, 1.5, 2.5)[0] * (1 - _smooth_step(t, self.T - 4.0, 2.5)[0])
         spin = self.yaw_rate * np.cumsum(on) * (t[1] - t[0])
         psi = e[0] * _sines(t, self.yaw)[0] + spin
@@ -155,6 +167,52 @@ TUNE = [n for n, m in MANEUVERS.items() if m.group == "tune"]
 EVAL = [n for n, m in MANEUVERS.items() if m.group == "eval"]
 
 
+def _punches(t0s, dv=3.0, rise=0.2, settle=2.5, drop=3.0, brake=0.2):
+    """Vertical throttle punches: for each t0, full thrust in `rise` s to climb at dv m/s, a gentle stop, then a
+    gentle start of the descent and a hard brake (thrust up again) back to hover."""
+    out = []
+    for t0 in t0s:
+        out += [(2, t0, rise, dv), (2, t0 + 1.2, settle, -dv), (2, t0 + 5.0, drop, -0.85 * dv),
+                (2, t0 + 7.0, brake, 0.85 * dv)]
+    return tuple(out)
+
+
+def _dashes(axis, t0s, dv=2.0, width=0.6):
+    """Horizontal dashes along one axis: accelerate, brake, then the same backwards (ends where it started)."""
+    out = []
+    for t0 in t0s:
+        out += [(axis, t0, width, dv), (axis, t0 + 1.5, width, -dv), (axis, t0 + 3.5, width, -dv),
+                (axis, t0 + 5.0, width, dv)]
+    return tuple(out)
+
+
+_f1x, _f1y = _multisine(31, 2, 2.0, 1.5, 4.0)
+_f3x, _f3y = _multisine(47, 2, 2.0, 1.5, 4.0)
+_f2x, _f2y = _multisine(53, 2, 1.0, 3.0, 6.0)
+_f4x, _f4y = _multisine(61, 2, 1.0, 3.0, 6.0)
+
+# Challenge maneuvers (data 0.5.0), not part of data 0.3.0: TUNE and EVAL above are unchanged.
+CHALLENGE_MANEUVERS = {m.name: m for m in [
+    Maneuver("p1_punch_circle", "tune", "4 throttle punches (all motors up by ~250 Hz in 0.2 s) on a small slow circle", 40.0,
+             x=((0.3, 0.25, np.pi / 2),), y=((0.3, 0.25, 0.0),), v_steps=_punches((5.0, 13.0, 21.0, 29.0))),
+    Maneuver("p2_dash_punch", "tune", "dashes along x and y, then 2 throttle punches", 40.0,
+             v_steps=_dashes(0, (5.0, 12.0)) + _dashes(1, (19.0,)) + _punches((26.0,), dv=2.8)),
+    Maneuver("p3_punch_lemniscate", "eval", "3 throttle punches on a small figure-eight", 40.0,
+             x=((0.2, 0.2, 0.0),), y=((0.1, 0.4, 0.0),), v_steps=_punches((6.0, 15.0, 24.0), dv=2.7)),
+    Maneuver("p4_mixed", "eval", "punches and dashes interleaved", 40.0,
+             v_steps=_punches((5.0,)) + _dashes(1, (14.0,)) + _punches((21.0,), dv=2.7) + _dashes(0, (30.0,), dv=1.8)),
+    Maneuver("f1_fast_1_4hz", "tune", "fast random motion, multisine 1.5-4 Hz in x and y (seed 31)", 30.0,
+             x=_f1x, y=_f1y),
+    Maneuver("f2_fast_3_6hz", "tune", "fast random motion, multisine 3-6 Hz in x and y (seed 53)", 30.0,
+             x=_f2x, y=_f2y),
+    Maneuver("f3_fast_1_4hz", "eval", "fast random motion, multisine 1.5-4 Hz in x and y (seed 47)", 30.0,
+             x=_f3x, y=_f3y),
+    Maneuver("f4_fast_3_6hz", "eval", "fast random motion, multisine 3-6 Hz in x and y (seed 61)", 30.0,
+             x=_f4x, y=_f4y),
+]}
+ALL_MANEUVERS = {**MANEUVERS, **CHALLENGE_MANEUVERS}
+
+
 # ---------------------------------------------------------------- physics
 
 def attitude(a, v, psi, drag):
@@ -188,7 +246,7 @@ def motor_speeds(thrust, torque, quad):
 
 def synth_flight(name, quad=QuadParams(), check=True):
     """Build the Flight of one maneuver. Raises ValueError if the motors cannot fly it."""
-    m = MANEUVERS[name]
+    m = ALL_MANEUVERS[name]
     fs = FS_FLIGHT * OVERSAMPLE
     t = np.arange(int(round(m.T * fs)) + 1) / fs
     p, v, a, psi = (x.T if x.ndim == 2 else x for x in m.evaluate(t))
