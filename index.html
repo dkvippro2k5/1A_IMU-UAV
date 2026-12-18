@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UAV IMU Vibration Suppression · Team-01</title>
+<style>
+:root{--ink:#13233A;--ink2:#4A5A70;--mute:#8A94A6;--line:#DCE3EC;--bg:#F6F8FB;--card:#fff;--navy:#0B4A8F;
+  --b1:#E0601C;--team:#257DE0;--b0:#8A94A6;--ok:#2E7D3A;--bad:#B3261E;--band:#EAF2FC}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--navy)}
+code{font:0.88em ui-monospace,Consolas,monospace;background:#EEF2F7;padding:1px 5px;border-radius:4px}
+pre{font:13.5px/1.5 ui-monospace,Consolas,monospace;background:#0F1E33;color:#E6EDF7;padding:14px 16px;border-radius:10px;overflow:auto}
+nav{position:sticky;top:0;z-index:10;background:rgba(246,248,251,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .in{max-width:1180px;margin:0 auto;padding:10px 24px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:14px}
+nav b{color:var(--navy);margin-right:8px}
+nav a{text-decoration:none;color:var(--ink2)} nav a:hover{color:var(--navy)}
+main{max-width:1180px;margin:0 auto;padding:0 24px 60px}
+header{padding:44px 0 18px}
+header h1{font-size:40px;line-height:1.15;margin:0 0 8px;color:var(--navy)}
+header p.lede{font-size:19px;color:var(--ink2);max-width:860px;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 6px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .v{font-size:30px;font-weight:700;color:var(--navy);line-height:1.1}
+.kpi .l{font-size:13.5px;color:var(--ink2);margin-top:4px}
+section{margin-top:46px}
+section>h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 2px}
+section>h3{font-size:26px;margin:0 0 14px;color:var(--ink);line-height:1.25}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card h4{margin:0 0 6px;font-size:17px}
+.note{font-size:13.5px;color:var(--ink2)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--ink2);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--bad);font-weight:600}
+.eq{font:15px/1.6 "Cambria Math","STIX Two Math",Georgia,serif;background:#F3F6FA;border-radius:8px;padding:10px 14px;margin:8px 0;overflow-x:auto}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);margin:4px 0 6px}
+.key i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.key i.dash{border-top-style:dashed}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#0F1E33;color:#fff;font-size:12.5px;padding:6px 9px;border-radius:7px;white-space:nowrap;opacity:0;transition:opacity .08s;z-index:5}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#EEF2F7;color:var(--ink2)}
+iframe{width:100%;height:1150px;border:1px solid var(--line);border-radius:14px;background:#fff}
+img.fig{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
+ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
+footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2)}
+@media (max-width:900px){.grid2,.grid3,.kpis{grid-template-columns:1fr} header h1{font-size:30px}}
+</style>
+</head>
+<body>
+<nav><div class="in"><b>Team-01 · IMU UAV</b>
+  <a href="#problem">Problem</a><a href="#data">Data</a><a href="#baseline">Baseline &amp; scoring</a>
+  <a href="#algorithm">Algorithm</a><a href="#results">Results</a><a href="#explore">Explore</a>
+  <a href="#crosstest">Cross-test</a><a href="#reproduce">Reproduce</a><a href="#team">Team</a></div></nav>
+<main>
+
+<header>
+  <h1>UAV IMU Vibration Suppression</h1>
+  <p class="lede">Motor and propeller vibration corrupts a drone's gyroscope and accelerometer. We remove it with a <b>causal, low-latency filter</b> that uses the motor speeds the flight controller already knows, and we measure it against a shared baseline with the other teams of the topic.</p>
+  <div class="kpis" id="kpis"></div>
+  <p class="note" id="stamp"></p>
+</header>
+
+<!-- ============================================================ PROBLEM -->
+<section id="problem">
+  <h2>Problem</h2>
+  <h3>Measured = true motion + motor vibration + sensor noise</h3>
+  <div class="grid2">
+    <div class="card">
+      <p style="margin-top:0">A flight controller needs the <b>true</b> body rates and accelerations, which lie below about 10 Hz. The IMU also picks up vibration at the rotation frequency of each motor (≈ 100–400 Hz) and its multiples, plus white noise.</p>
+      <p>A low-pass filter removes vibration but <b>delays</b> the signal, and delay in the control loop is what makes a drone oscillate. The task is therefore a trade-off: remove as much vibration as possible while adding as little delay as possible, using only past samples.</p>
+      <ul class="tight note">
+        <li><b>Input</b> (<code>_input.npz</code>): <code>gyro_meas</code>, <code>acc_meas</code>, <code>motor_speed</code> (4 motors), <code>meta.fs</code>.</li>
+        <li><b>Output</b>: <code>gyro_filt</code>, <code>acc_filt</code>, same length, computed causally.</li>
+        <li><b>Scoring</b> against the clean signals in <code>_truth.npz</code>, which an algorithm never reads.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <svg viewBox="0 0 520 300" role="img" aria-label="Pipeline: data generator, input file, causal filter, output, scorer with truth file">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4A5A70"/></marker></defs>
+        <g font-size="13" font-family="system-ui,Segoe UI,sans-serif" fill="#13233A">
+          <rect x="10" y="20" width="150" height="58" rx="10" fill="#EAF2FC" stroke="#9CC0EA"/><text x="85" y="45" text-anchor="middle" font-weight="600">Data generator</text><text x="85" y="63" text-anchor="middle" font-size="11.5" fill="#4A5A70">COMMON + team</text>
+          <rect x="190" y="20" width="140" height="58" rx="10" fill="#fff" stroke="#9AA7B8"/><text x="260" y="45" text-anchor="middle" font-weight="600">_input.npz</text><text x="260" y="63" text-anchor="middle" font-size="11.5" fill="#4A5A70">meas + motor_speed</text>
+          <rect x="190" y="200" width="140" height="58" rx="10" fill="#fff" stroke="#9AA7B8"/><text x="260" y="225" text-anchor="middle" font-weight="600">_truth.npz</text><text x="260" y="243" text-anchor="middle" font-size="11.5" fill="#4A5A70">true, vib, noise</text>
+          <rect x="360" y="20" width="150" height="58" rx="10" fill="#FCEBDD" stroke="#E0A27C"/><text x="435" y="45" text-anchor="middle" font-weight="600">Causal filter</text><text x="435" y="63" text-anchor="middle" font-size="11.5" fill="#4A5A70">B0, B1, RPM-Notch</text>
+          <rect x="360" y="110" width="150" height="58" rx="10" fill="#fff" stroke="#9AA7B8"/><text x="435" y="135" text-anchor="middle" font-weight="600">filtered output</text><text x="435" y="153" text-anchor="middle" font-size="11.5" fill="#4A5A70">gyro_filt, acc_filt</text>
+          <rect x="360" y="200" width="150" height="58" rx="10" fill="#EAF2FC" stroke="#9CC0EA"/><text x="435" y="225" text-anchor="middle" font-weight="600">Scorer M0–M3</text><text x="435" y="243" text-anchor="middle" font-size="11.5" fill="#4A5A70">gate + ranking</text>
+        </g>
+        <g stroke="#4A5A70" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+          <path d="M160,49H186"/><path d="M85,78V229H186"/><path d="M330,49H356"/><path d="M435,78V106"/><path d="M435,168V196"/><path d="M330,229H356"/>
+        </g>
+        <text x="96" y="150" font-size="11.5" fill="#8A94A6" font-family="system-ui,Segoe UI,sans-serif">the algorithm never reads the truth</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ DATA -->
+<section id="data">
+  <h2>Data</h2>
+  <h3>Two synthetic sources in one file format</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Shared baseline: UAV-IMU-COMMON 1.0.0</h4>
+      <p class="note">Common to all teams of the topic: 6-DoF simulation of a quadrotor with a geometric controller (RK4 at 0.5 ms, 20 ms motor lag), datasets <code>line</code>, <code>circle</code>, <code>demo</code>, <code>hover</code>, 2 kHz.</p>
+      <div class="eq">vib(t) = Σ<sub>motors m</sub> Σ<sub>k=1..3</sub> A·h<sub>k</sub>·(ω<sub>m</sub>/ω<sub>hover</sub>)²·sin(k·φ<sub>m</sub>(t) + θ<sub>m,k</sub>), &nbsp; h = [1, 0.5, 0.25]</div>
+      <p class="note">plus white noise. The ranking uses only these four datasets.</p>
+      <h4 style="margin-top:16px">Team generator (data 0.3.0)</h4>
+      <p class="note">Analytic quadrotor flights obtained by <b>differential flatness</b>: position and yaw give attitude, body rates, specific force and the four motor speeds. Eight maneuvers: <code>tune</code> t1–t4 (for tuning) and <code>eval</code> e1–e4 (for evaluation only). The sensor is simulated at 12 kHz and decimated to 2 kHz.</p>
+      <table>
+        <tr><th>Effect</th><th>Model</th></tr>
+        <tr><td>Motor harmonics</td><td>k = 1, 2, 3, weights 1 / 0.35 / 0.5, phase = ∫Ω dt, amplitude ∝ Ω²</td></tr>
+        <tr><td>Motor spread</td><td>thrust coefficient ±3 % per motor: close spectral lines, beating</td></tr>
+        <tr><td>Broadband</td><td>50–1000 Hz, RMS ∝ mean Ω², 0.3 × harmonic amplitude</td></tr>
+        <tr><td>Frame resonance</td><td>×4 at 140 Hz, Q = 8, on all vibration</td></tr>
+        <tr><td>Sensor (BMI270)</td><td>white noise, bias and drift, on-chip low-pass, 16-bit quantization, range limit</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Difficulty ladder and edge cases</h4>
+      <table>
+        <tr><th>Level / case</th><th>Adds</th></tr>
+        <tr><td>L0</td><td>motion + harmonics + white noise (like COMMON)</td></tr>
+        <tr><td>L1</td><td>motors that differ (±3 %)</td></tr>
+        <tr><td>L2 = <code>medium</code></td><td>broadband vibration + 140 Hz resonance</td></tr>
+        <tr><td><code>light</code> / <code>heavy</code></td><td>5 / 40 °/s first-harmonic amplitude (medium: 15)</td></tr>
+        <tr><td>L3</td><td>bias, drift, quantization, range limit</td></tr>
+        <tr><td>L4 <code>medium_alias</code></td><td>1 kHz, no anti-alias filter: harmonics fold</td></tr>
+        <tr><td>L4 <code>heavy_sat</code></td><td>accelerometer range ±4 g: saturation</td></tr>
+      </table>
+      <p class="note" style="margin-top:10px">NeuroBEM and INSANE flight data were used only as <b>references</b> for realistic ranges (RPM 59–406 Hz, vibration ∝ RPM^1.92). No recorded data enters the files.</p>
+      <img class="fig" src="artifacts/raw_check/fig1_spectrogram.png" alt="Spectrogram of team data, gyro x, maneuver e1_lemniscate, medium case: three vibration bands following the four motor speeds times 1, 2, 3, and the 140 Hz resonance line" loading="lazy">
+      <p class="note">Team data, <code>medium</code>, gyro x: the vibration bands follow the motor speeds × 1, 2, 3 (orange); the dashed line is the frame resonance.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ BASELINE -->
+<section id="baseline">
+  <h2>Baseline &amp; scoring</h2>
+  <h3>Proposed to the other teams (interface 0.2.4): two fixed baselines, four metrics, one gate</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Baselines</h4>
+      <table>
+        <tr><th>Code</th><th>Definition</th></tr>
+        <tr><td>B0</td><td>no filter: output = measurement</td></tr>
+        <tr><td>B1</td><td>causal 2nd-order Butterworth low-pass, gyro 100 Hz, accel 50 Hz, state started at x[0]. Delay √2 / (2π f<sub>c</sub>) ≈ 2.2 ms (gyro)</td></tr>
+      </table>
+      <h4 style="margin-top:16px">Metrics (error e = filtered − true; first and last 0.5 s discarded)</h4>
+      <table>
+        <tr><th>Code</th><th>Meaning</th><th>Better</th></tr>
+        <tr><td>M0</td><td>mean error (bias)</td><td>≈ 0</td></tr>
+        <tr><td><b>M1</b></td><td>RMS of e after LP80 (4th-order, 80 Hz, zero-phase; scoring only), 3 axes pooled: error on the true motion</td><td>lower</td></tr>
+        <tr><td>M2</td><td>delay: shift τ ∈ 0–20 ms that best aligns LP80(filtered) with LP80(true). <b>n/a</b> without true motion</td><td>lower</td></tr>
+        <tr><td>M3</td><td>vibration left: power in 100 Hz – 1 kHz, filtered / measured, dB</td><td>more negative</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Ranking rule (gyro)</h4>
+      <p>A method is <b>ranked</b> if on every COMMON dataset it has <b>M2 ≤ 3 ms</b> (where defined) and <b>M3 ≤ M3 of B1</b>. Ranked methods are ordered by gyro <b>M1</b> averaged over COMMON.</p>
+      <p class="note"><b>Why a gate.</b> M1 alone rewards doing nothing: LP80 removes most vibration from the error, while any causal filter adds lag error. B0 therefore beats B1 on M1 (0.086 vs 0.194 °/s). The M3 condition removes B0; the M2 condition stops a method from winning by filtering harder at the cost of delay.</p>
+      <p class="note"><b>Interface 0.2.4.</b> On <code>hover</code> the true rotation is zero, so every shift fits equally well and M2 is meaningless; it is reported as n/a and the gate checks M3 only. Methods that use <code>motor_speed</code> declare it and also report a run with degraded RPM (2 ms delay, 1 % noise).</p>
+      <p class="note">Full text: <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/shared-baseline.md">shared baseline</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/interface.md">interface specification</a>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ ALGORITHM -->
+<section id="algorithm">
+  <h2>Algorithm</h2>
+  <h3>RPM-Notch: notch filters that follow each motor</h3>
+  <div class="grid2">
+    <div class="card">
+      <p style="margin-top:0"><b>Idea.</b> The vibration sits at known frequencies, k × the rotation frequency of each motor, and the input file gives the motor speeds. A narrow notch at each of these frequencies removes the vibration and leaves the true motion (below 10 Hz) almost untouched. A low-pass must instead attenuate everything above ≈ 100 Hz, and pays for it in delay.</p>
+      <svg viewBox="0 0 520 225" role="img" aria-label="Block diagram: motor speed gives notch centres; the measured signal passes 12 notches (y_n), then the B1 low-pass (y_l); the output blends y_n and y_l with a weight alpha decided over the last 0.25 s against B1 run on the input">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4A5A70"/></marker></defs>
+        <g font-size="12.5" font-family="system-ui,Segoe UI,sans-serif" fill="#13233A">
+          <text x="4" y="34">motor_speed</text><text x="4" y="108">gyro / acc</text><text x="4" y="123">meas</text>
+          <rect x="95" y="8" width="140" height="44" rx="8" fill="#fff" stroke="#9AA7B8"/><text x="165" y="27" text-anchor="middle">mean of last 2 ms</text><text x="165" y="44" text-anchor="middle" font-size="11" fill="#4A5A70">centres k·f<tspan font-size="9" dy="3">m</tspan><tspan dy="-3">, folded</tspan></text>
+          <rect x="95" y="90" width="140" height="44" rx="8" fill="#E7F0FC" stroke="#7FAEE6"/><text x="165" y="109" text-anchor="middle" font-weight="600">12 notches</text><text x="165" y="126" text-anchor="middle" font-size="11" fill="#4A5A70">4 motors × k = 1, 2, 3</text>
+          <rect x="275" y="90" width="96" height="44" rx="8" fill="#fff" stroke="#9AA7B8"/><text x="323" y="109" text-anchor="middle">low-pass</text><text x="323" y="126" text-anchor="middle" font-size="11" fill="#4A5A70">= B1 filter</text>
+          <rect x="275" y="170" width="96" height="44" rx="8" fill="#fff" stroke="#9AA7B8"/><text x="323" y="189" text-anchor="middle">B1 on input</text><text x="323" y="206" text-anchor="middle" font-size="11" fill="#4A5A70">reference</text>
+          <rect x="390" y="170" width="126" height="44" rx="8" fill="#FCEBDD" stroke="#E0A27C"/><text x="453" y="189" text-anchor="middle" font-weight="600">α, every sample</text><text x="453" y="206" text-anchor="middle" font-size="11" fill="#4A5A70">1 dB under B1, last 0.25 s</text>
+          <circle cx="453" cy="112" r="13" fill="#fff" stroke="#4A5A70" stroke-width="1.5"/><text x="453" y="117" text-anchor="middle" font-weight="600">Σ</text>
+          <text x="492" y="117" font-weight="600">out</text>
+          <g font-size="11.5" fill="#4A5A70" font-style="italic"><text x="252" y="64">y<tspan font-size="9" dy="3">n</tspan></text><text x="380" y="106">y<tspan font-size="9" dy="3">l</tspan></text><text x="459" y="150">α</text><text x="372" y="64">1 − α</text></g>
+        </g>
+        <g stroke="#4A5A70" stroke-width="1.5" fill="none" marker-end="url(#ar2)">
+          <path d="M165,52V86"/><path d="M70,112H91"/><path d="M235,112H271"/><path d="M371,112H436"/><path d="M248,112V70H453V95"/>
+          <path d="M82,112V192H271"/><path d="M371,192H386"/><path d="M453,170V129"/><path d="M466,112H488"/>
+        </g>
+      </svg>
+      <div class="eq">H(z) = g · (1 − 2cos ω₀ z⁻¹ + z⁻²) / (1 − 2g cos ω₀ z⁻¹ + (2g − 1) z⁻²), &nbsp; ω₀ = 2π f₀ / f<sub>s</sub>, &nbsp; g = 1 / (1 + tan(ω₀ / 2Q))</div>
+      <p class="note">Delay at low frequency of one notch ≈ 1 / (2π Q f₀). For 12 notches at 150 / 300 / 450 Hz with Q = 12 this sums to ≈ 0.65 ms, against 2.25 ms for B1.</p>
+      <div class="eq">y = (1 − α)·y<sub>n</sub> + α·LP(y<sub>n</sub>), &nbsp; α = smallest value in [0, 1] with P<sub>0.25 s</sub>(y) ≤ P<sub>0.25 s</sub>(B1(x)) − 1 dB</div>
+      <p class="note">P is the power in the M3 band (100 Hz – 0.45 f<sub>s</sub>) over the last 0.25 s. It is quadratic in α, so α is the smaller root of a 2nd-degree equation, computed for each sample and axis.</p>
+    </div>
+    <div class="card">
+      <h4>Design decisions</h4>
+      <ul class="tight">
+        <li><b>Causal</b>: the notch coefficients of each 2 ms block use the motor speed up to the block start only; filter states are carried between blocks and corrected when the coefficients change, so switching a notch adds no transient. The decision uses past samples only.</li>
+        <li><b>Aliasing</b>: centres are folded with f → |f − f<sub>s</sub>·round(f / f<sub>s</sub>)|, and the bandwidth comes from the folded frequency, so the 1 kHz case is handled; a centre below 30 Hz (motion band) or above 0.49 f<sub>s</sub> is skipped.</li>
+        <li><b>Broadband vibration</b> cannot be notched. The running decision adds only as much low-pass as needed to stay 1 dB below B1 over the last 0.25 s: α = 0 on COMMON (lines only), higher during manoeuvres with broadband vibration. A single decision taken in the first second (hover) passed the gate on only 6 of 20 tune flights.</li>
+        <li><b>Robustness</b>: <code>fs</code> from <code>meta</code>. A motor below 20 Hz or with a non-finite speed has its notches off in that block only. Without any <code>motor_speed</code> the notches are off and the blend of input and B1 still leaves no more vibration than B1. Also run with degraded RPM (2 ms late, 1 % noise).</li>
+        <li><b>Tuning</b>: parameters chosen on team <code>tune</code> flights only (20 datasets); COMMON, <code>eval</code> and the levels were run once, after the choice.</li>
+      </ul>
+      <table id="paramTable" style="margin-top:8px"></table>
+      <p class="note">Details: <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/algorithm.md">algorithm document</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/reports/rpm_notch_tuning.md">tuning table</a> · code <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/src/algorithm/rpm_notch.py"><code>src/algorithm/rpm_notch.py</code></a>.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h4>The decision during a flight</h4>
+    <img class="fig" style="max-width:760px;display:block;margin:0 auto" src="reports/figures/rpm_notch_decision.png" alt="Team data medium, t2_line_osc, gyro: motor speeds on top; alpha per axis in the middle, low in hover and higher during manoeuvres; at the bottom the vibration power of the last 0.25 s, where notches alone stay above B1 and the output stays just under B1" loading="lazy">
+    <p class="note">Team data <code>medium</code> / <code>t2_line_osc</code> (a tune flight), gyro. Top: motor speeds. Middle: α per axis, low in hover and higher during manoeuvres. Bottom: vibration power over the last 0.25 s relative to the input; notches alone (orange) leave the broadband vibration, the output (green) stays just under B1 (black).</p>
+  </div>
+</section>
+
+<!-- ============================================================ RESULTS -->
+<section id="results">
+  <h2>Results</h2>
+  <h3 id="resultsHead">Results on the shared baseline (COMMON, gyroscope)</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Ranking</h4>
+      <table id="rankTable"></table>
+      <h4 style="margin-top:18px">M1 per dataset (°/s, lower is better)</h4>
+      <div class="key" id="m1Key"></div>
+      <div class="chart" id="chM1"></div>
+    </div>
+    <div class="card">
+      <h4>Delay vs vibration left, per COMMON dataset</h4>
+      <p class="note" style="margin:0 0 4px">M3 is drawn relative to B1 on the same dataset, so the gate is one region: right of 3 ms fails, above 0 dB fails.</p>
+      <div class="key" id="trKey"></div>
+      <div class="chart" id="chTrade"></div>
+      <p class="note" id="tradeNote"></p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:18px" id="exampleRow">
+    <div class="card">
+      <h4 id="psdHead">Spectrum, COMMON demo, gyro (3 axes pooled)</h4>
+      <div class="key" id="psdKey"></div>
+      <div class="chart" id="chPsd"></div>
+      <p class="note">B1 attenuates the motor lines only partly (≈ −8 dB at 150 Hz). The notches follow the lines as the motors speed up and slow down and remove most of them; overall vibration left is ≈ −25 dB against −10 dB for B1. Above ≈ 400 Hz B1 goes lower, because a low-pass keeps falling while the notches leave the white noise untouched.</p>
+    </div>
+    <div class="card">
+      <h4 id="winHead">Time, 0.1 s of fast motion</h4>
+      <div class="key" id="winKey"></div>
+      <div class="chart" id="chWin"></div>
+      <p class="note" id="winNote">Both filters follow the true roll rate late; B1 lags more, which is what M1 and M2 measure.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h4>Robustness: team data and degraded RPM (not ranked)</h4>
+    <p class="note" style="margin-top:0">Mean over the 8 maneuvers of each level or case. <i>gate</i> = datasets passing M2 ≤ 3 ms and M3 ≤ B1.</p>
+    <div style="overflow-x:auto"><table id="teamTable"></table></div>
+    <p class="note" id="teamNote"></p>
+  </div>
+</section>
+
+<!-- ============================================================ EXPLORE -->
+<section id="explore">
+  <h2>Explore</h2>
+  <h3>Interactive viewer: the data ladder and the baselines</h3>
+  <p class="note">Pick a level, case or COMMON dataset to see the signal decomposition, the filter in time and frequency, the spectrogram with the motor lines, and why no fixed low-pass beats B1. Computed from the real files. <a href="web/baseline_viewer.html" target="_blank" rel="noopener">Open full page ↗</a></p>
+  <iframe src="web/baseline_viewer.html" title="Baseline viewer" loading="lazy"></iframe>
+</section>
+
+<!-- ============================================================ CROSS-TEST -->
+<section id="crosstest">
+  <h2>Cross-test</h2>
+  <h3>Our algorithm on other teams' data, and their algorithms on ours</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Protocol</h4>
+      <ol class="tight">
+        <li>Exchange data in the COMMON format after the final version (18/12).</li>
+        <li>Run the algorithm <b>unchanged</b> on every dataset received.</li>
+        <li>Score with the shared scorer; report per dataset <b>pass / fail</b> of the gate, the <b>cause</b> of a failure and the <b>proposed fix</b>.</li>
+      </ol>
+      <p class="note">Expected weak points: vibration that is not at the motor harmonics makes α rise towards 1, and the delay towards 0.65 + 2.25 ≈ 2.9 ms, close to the 3 ms gate; late or coarse RPM telemetry also adds delay (our challenge data 0.4.0, RPM 10 ms late at 100 Hz: about 2.2 ms).</p>
+    </div>
+    <div class="card">
+      <h4>Results</h4>
+      <p class="note">Filled in after the data exchange (19–22/12), in <code>reports/crosstest.md</code>. The command is ready: <code>python -m src.crosstest --data &lt;folder&gt; --methods b1 rpm_notch</code> writes one row per dataset with pass / fail and the reason.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ REPRODUCE -->
+<section id="reproduce">
+  <h2>Reproduce</h2>
+  <h3>Every number on this page comes from these commands</h3>
+<pre>pip install numpy scipy pyyaml matplotlib pytest
+python -m pytest tests
+
+# data: COMMON datasets in data/baseline/ (from the UAV-IMU-COMMON repository); team data:
+python -m src.data_generator.make_data && python -m src.data_generator.levels
+
+# all methods, scoring, tables and figures -> artifacts/results/
+python -m src.run_all --methods b0 b1 rpm_notch rpm_notch_degraded
+
+# one method on any folder in COMMON format, then the scorer
+python -m src.algorithm.run --method rpm_notch --data &lt;folder&gt; --out submissions/RPM-Notch
+python -m src.evaluator.score --submission submissions/RPM-Notch --data &lt;folder&gt; --out scores.csv
+
+# this website's data
+python web/build_web.py</pre>
+  <p class="note">Documents: <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/shared-baseline.md">shared baseline</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/interface.md">interface</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/data-generator.md">data generator</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/algorithm.md">algorithm</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/AI_USAGE.md">AI usage</a> · <a href="https://github.com/dkvippro2k5/uav-imu">repository</a></p>
+</section>
+
+<!-- ============================================================ TEAM -->
+<section id="team">
+  <h2>Team</h2>
+  <h3>Team-01 · IMU UAV</h3>
+  <div class="grid3" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card"><h4>Dương Văn Kiên</h4><p class="note">Team lead: integration, evaluation pipeline, results, documentation, website</p></div>
+    <div class="card"><h4>Trần Trung Kiên</h4><p class="note">Data generator: synthetic flights, vibration and sensor models, levels</p></div>
+    <div class="card"><h4>Charles Husson</h4><p class="note">Baselines and the team algorithm (RPM-Notch)</p></div>
+    <div class="card"><h4>Nguyễn Tiến Đạt</h4><p class="note">Metrics, scorer, cross-test harness</p></div>
+  </div>
+  <p class="note">Supervisor: Vũ Nghĩa Bắc. Topic 2, UAV IMU Vibration Suppression, DSP Challenge.</p>
+</section>
+
+<footer id="foot"></footer>
+</main>
+
+<div class="tip" id="tip"></div>
+<script src="web/data/results.js"></script>
+<script>
+"use strict";
+const R = window.RESULTS;
+const C = {B0:'#8A94A6', B1:'#E0601C', 'RPM-Notch':'#257DE0', 'RPM-Notch-degraded':'#257DE0', measured:'#C3CBD6', true:'#13233A'};
+const LABEL = {B0:'B0 · no filter', B1:'B1 · low-pass 100 Hz', 'RPM-Notch':'RPM-Notch (team)', 'RPM-Notch-degraded':'RPM-Notch, degraded RPM'};
+const $ = s => document.querySelector(s);
+const f = (v, d=3) => v == null ? 'n/a' : Number(v).toFixed(d);
+const COMMON = ['line', 'circle', 'demo', 'hover'];
+const TEAM = 'RPM-Notch';
+const has = m => R && R.methods.includes(m);
+const row = (m, ds, sensor='gyro') => (R.rows[m] || []).find(r => (r.dataset === ds || r.dataset === 'baseline/' + ds) && r.sensor === sensor);
+
+if (!R) { document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px;color:#B3261E">web/data/results.js missing: run <code>python web/build_web.py</code>.</p>'); }
+
+/* ---------- small SVG chart helper with hover tooltips ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function ticks(lo, hi, n=5){ const span = hi - lo, step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map(s => s*mag).find(s => span/s <= n) || 10*mag; const out = [];
+  for (let v = Math.ceil(lo/step)*step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return {vals: out, step}; }
+const tfmt = (v, step) => { const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)); const s = v.toFixed(d); return s === '-0' ? '0' : s.replace('-', '−'); };
+function frame(host, o){
+  const W = o.w || 560, H = o.h || 300, m = {l:56, r:14, t:12, b:42};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label': o.aria || ''}); host.appendChild(svg);
+  const X = v => m.l + (v - o.x[0]) / (o.x[1] - o.x[0]) * (W - m.l - m.r);
+  const Y = v => H - m.b - (v - o.y[0]) / (o.y[1] - o.y[0]) * (H - m.t - m.b);
+  const g = el('g', {'font-size':11.5, 'font-family':'system-ui,Segoe UI,sans-serif', fill:'#4A5A70'}, svg);
+  const yt = ticks(o.y[0], o.y[1], o.yn || 5);
+  for (const v of yt.vals){ el('line', {x1:m.l, x2:W-m.r, y1:Y(v), y2:Y(v), stroke:'#E8EDF3'}, g); el('text', {x:m.l-7, y:Y(v)+4, 'text-anchor':'end'}, g).textContent = tfmt(v, yt.step); }
+  if (o.xcats){ o.xcats.forEach((c, i) => { el('text', {x:X(i + .5), y:H-m.b+17, 'text-anchor':'middle'}, g).textContent = c; }); }
+  else { const xt = ticks(o.x[0], o.x[1], o.xn || 6); for (const v of xt.vals) el('text', {x:X(v), y:H-m.b+17, 'text-anchor':'middle'}, g).textContent = tfmt(v, xt.step); }
+  el('line', {x1:m.l, x2:W-m.r, y1:H-m.b, y2:H-m.b, stroke:'#9AA7B8'}, g);
+  if (o.xlab) el('text', {x:(m.l + W - m.r)/2, y:H-6, 'text-anchor':'middle', fill:'#13233A'}, g).textContent = o.xlab;
+  if (o.ylab){ const t = el('text', {x:14, y:(m.t + H - m.b)/2, 'text-anchor':'middle', fill:'#13233A', transform:`rotate(-90 14 ${(m.t + H - m.b)/2})`}, g); t.textContent = o.ylab; }
+  return {svg, X, Y, W, H, m, g};
+}
+function tipAt(host, svg, html, cx, cy){ const tip = $('#tip'); if (!html){ tip.style.opacity = 0; return; }
+  const r = svg.getBoundingClientRect(), s = r.width / svg.viewBox.baseVal.width;
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const x = r.left + window.scrollX + cx*s, y = r.top + window.scrollY + cy*s;
+  tip.style.left = Math.min(x + 12, window.scrollX + document.documentElement.clientWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (y - tip.offsetHeight - 10) + 'px'; }
+function hover(host, fr, find){ const {svg} = fr;
+  const cross = el('line', {stroke:'#13233A', 'stroke-dasharray':'3 3', opacity:0, y1:fr.m.t, y2:fr.H - fr.m.b}, svg);
+  svg.addEventListener('mousemove', ev => { const r = svg.getBoundingClientRect(), s = svg.viewBox.baseVal.width / r.width;
+    const mx = (ev.clientX - r.left)*s, my = (ev.clientY - r.top)*s, hit = find(mx, my);
+    if (!hit){ tipAt(host, svg, null); cross.setAttribute('opacity', 0); return; }
+    if (hit.cross != null){ cross.setAttribute('x1', hit.cross); cross.setAttribute('x2', hit.cross); cross.setAttribute('opacity', .5); } else cross.setAttribute('opacity', 0);
+    tipAt(host, svg, hit.html, hit.x, hit.y); });
+  svg.addEventListener('mouseleave', () => { tipAt(host, svg, null); cross.setAttribute('opacity', 0); }); }
+function key(sel, items){ $(sel).innerHTML = items.map(([c, t, dash]) => `<span><i class="${dash ? 'dash' : ''}" style="border-color:${c}"></i>${t}</span>`).join(''); }
+
+/* ---------- header ---------- */
+function header(){
+  const rk = Object.fromEntries(R.ranking.map(r => [r.method, r]));
+  const b1 = rk.B1, tm = rk[TEAM];
+  const m2 = (m) => { const v = COMMON.map(d => row(m, d)).filter(r => r && r.M2 != null).map(r => r.M2); return v.length ? v.reduce((a, b) => a + b) / v.length : null; };
+  const m3 = (m) => { const v = COMMON.map(d => row(m, d)).filter(Boolean).map(r => r.M3); return v.reduce((a, b) => a + b) / v.length; };
+  const k = [];
+  if (tm && b1){
+    k.push([`${tm.ranked ? '' : '✗ '}${f(tm.M1, 3)} °/s`, `team M1 on COMMON (B1 ${f(b1.M1, 3)}): ${Math.round(100*(1 - tm.M1/b1.M1))} % lower error`]);
+    k.push([`${f(m2(TEAM), 1)} ms`, `delay M2 (B1 ${f(m2('B1'), 1)} ms)`]);
+    k.push([`${f(m3(TEAM), 0).replace('-', '−')} dB`, `vibration left M3 (B1 ${f(m3('B1'), 0).replace('-', '−')} dB)`]);
+    k.push([tm.ranked ? 'ranked' : 'not ranked', 'passes the shared gate on all 4 COMMON datasets' + (rk['RPM-Notch-degraded'] && rk['RPM-Notch-degraded'].ranked ? ', also with degraded RPM' : '')]);
+  } else if (b1){
+    k.push([`${f(b1.M1, 3)} °/s`, 'B1 M1 on COMMON (team method not run yet)']);
+  }
+  $('#kpis').innerHTML = k.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  $('#stamp').textContent = `Numbers generated ${R.built} from ${R.commit || '—'} · interface ${R.interface_version} · team data ${R.data_version}. Gyroscope unless stated.`;
+  $('#foot').innerHTML = `Team-01 · IMU UAV · DSP Challenge, topic 2 · generated by <code>web/build_web.py</code> on ${R.built}. Synthetic data only; NeuroBEM and INSANE are cited as references, not redistributed.`;
+}
+
+/* ---------- algorithm parameters ---------- */
+function params(){ const p = R.params; if (!p){ $('#paramTable').remove(); return; }
+  const rows = [['harmonics k', (p.orders || []).join(', ')], ['notch Q (bandwidth f₀ / Q)', p.q],
+    ['RPM average', `${p.rpm_avg_s*1000} ms`], ['coefficient update', `every ${p.block_s*1000} ms`],
+    ['motor off below', `${p.rpm_min_hz} Hz`], ['lowest notch', `${p.notch_min_hz} Hz`],
+    ['low-pass branch', `Butterworth order ${p.lp_order}: gyro ${p.lp_fc_gyro} Hz, accel ${p.lp_fc_acc} Hz (= B1)`],
+    ['decision', `window ${p.window_s} s, ${p.margin_db} dB below B1`]];
+  $('#paramTable').innerHTML = '<tr><th>Parameter</th><th>Value</th></tr>' + rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); }
+
+/* ---------- results ---------- */
+function rankTable(){
+  $('#rankTable').innerHTML = '<tr><th>Method</th><th>uses RPM</th><th class="n">mean M1 (°/s)</th><th>ranked</th></tr>' +
+    R.ranking.map(r => `<tr><td>${LABEL[r.method] || r.method}</td><td>${r.method.startsWith('RPM') ? 'yes' : 'no'}</td><td class="n">${f(r.M1, 4)}</td><td class="${r.ranked ? 'yes' : 'no'}">${r.ranked ? '✓ yes' : '✗ no'}</td></tr>`).join('');
+}
+function chartM1(){
+  const ms = ['B0', 'B1', TEAM].filter(has), host = $('#chM1');
+  key('#m1Key', ms.map(m => [C[m], LABEL[m]]));
+  const vals = COMMON.map(d => ms.map(m => (row(m, d) || {}).M1));
+  const ymax = Math.max(...vals.flat().filter(v => v != null)) * 1.15;
+  const fr = frame(host, {x:[0, COMMON.length], y:[0, ymax], xcats:COMMON, ylab:'M1 (°/s)', h:280, aria:'M1 per COMMON dataset for each method'});
+  const bw = (fr.X(1) - fr.X(0)) * .8 / ms.length, hits = [];
+  COMMON.forEach((d, i) => ms.forEach((m, j) => { const v = vals[i][j]; if (v == null) return;
+    const x = fr.X(i) + (fr.X(1) - fr.X(0))*.1 + j*bw, y = fr.Y(v), h = fr.Y(0) - y;
+    el('path', {d:`M${x+1},${fr.Y(0)}V${y+4}q0,-4 4,-4h${bw-10}q4,0 4,4V${fr.Y(0)}z`, fill: m === 'B0' ? '#fff' : C[m], stroke:C[m], 'stroke-width': m === 'B0' ? 1.6 : 0}, fr.svg);
+    hits.push({x:x + bw/2, y, x0:x, x1:x + bw, html:`<b>${d}</b> · ${LABEL[m]}<br>M1 ${f(v, 4)} °/s`}); }));
+  hover(host, fr, (mx, my) => hits.find(h => mx >= h.x0 && mx <= h.x1 && my >= h.y - 6 && my <= fr.Y(0)));
+}
+function chartTrade(){
+  const ms = ['B0', 'B1', TEAM, 'RPM-Notch-degraded'].filter(has), host = $('#chTrade');
+  key('#trKey', ms.map(m => [C[m], LABEL[m], m.includes('degraded')]).concat([['#CFE8D3', 'gate region']]));
+  const pts = [];
+  for (const m of ms) for (const d of COMMON){ const r = row(m, d), b = row('B1', d); if (!r || !b) continue;
+    pts.push({m, d, x: r.M2, y: r.M3 - b.M3, M3: r.M3}); }
+  const xmax = Math.max(4, ...pts.map(p => p.x || 0)) * 1.08, ymin = Math.min(-2, ...pts.map(p => p.y)) - 2, ymax = Math.max(2, ...pts.map(p => p.y)) + 2;
+  const fr = frame(host, {x:[-0.9, xmax], y:[ymin, ymax], xlab:'delay M2 (ms); n/a = no true rotation', ylab:'M3 − M3 of B1 (dB)', h:320, aria:'Delay against vibration left relative to B1, per dataset and method'});
+  el('rect', {x:fr.X(0), y:fr.Y(0), width:fr.X(3) - fr.X(0), height:fr.Y(ymin) - fr.Y(0), fill:'#E3F2E6'}, fr.svg);
+  el('rect', {x:fr.X(-0.9), y:fr.Y(0), width:fr.X(-0.1) - fr.X(-0.9), height:fr.Y(ymin) - fr.Y(0), fill:'#E3F2E6'}, fr.svg);
+  el('text', {x:fr.X(-0.5), y:fr.Y(ymax) + 14, 'text-anchor':'middle', 'font-size':11, fill:'#4A5A70'}, fr.svg).textContent = 'n/a';
+  el('line', {x1:fr.X(-0.1), x2:fr.X(-0.1), y1:fr.m.t, y2:fr.H - fr.m.b, stroke:'#C9D2DE'}, fr.svg);
+  el('text', {x:fr.X(3) - 4, y:fr.Y(ymin) - 6, 'text-anchor':'end', 'font-size':11, fill:'#2E7D3A'}, fr.svg).textContent = 'gate: M2 ≤ 3 ms, M3 ≤ B1';
+  const hits = [];
+  pts.forEach((p, i) => { const jitter = p.x == null ? (ms.indexOf(p.m) - 1.5) * 0.15 : 0;
+    const cx = fr.X(p.x == null ? -0.5 + jitter : p.x), cy = fr.Y(p.y);
+    const deg = p.m.includes('degraded');
+    el('circle', {cx, cy, r: deg ? 6.5 : 5, fill: (p.m === 'B0' || deg) ? '#fff' : C[p.m], stroke: C[p.m], 'stroke-width': deg ? 1.6 : 2, ...(deg ? {'stroke-dasharray':'2 2'} : {})}, fr.svg);
+    hits.push({x:cx, y:cy, html:`<b>${p.d}</b> · ${LABEL[p.m]}<br>M2 ${p.x == null ? 'n/a' : f(p.x, 2) + ' ms'} · M3 ${f(p.M3, 1)} dB (${p.y > 0 ? '+' : ''}${f(p.y, 1)} vs B1)`}); });
+  hover(host, fr, (mx, my) => { let b = null, bd = 220; for (const h of hits){ const d = (h.x - mx)**2 + (h.y - my)**2; if (d < bd){ bd = d; b = h; } } return b; });
+  $('#tradeNote').textContent = 'B0 sits at 0 ms but far above the gate (it removes nothing). B1 defines the 0 dB line at about 2.2 ms. Points of the team method that sit left of B1 and below it have less delay and less vibration.';
+}
+function lineChart(sel, keySel, o){
+  const host = $(sel); key(keySel, o.series.map(s => [s.color, s.label, s.dash]));
+  const fr = frame(host, o);
+  for (const s of o.series){ let d = ''; s.y.forEach((v, i) => { const x = fr.X(o.x0 + i*o.dx); d += (i ? 'L' : 'M') + x.toFixed(1) + ',' + fr.Y(Math.max(o.y[0], Math.min(o.y[1], v))).toFixed(1); });
+    el('path', {d, fill:'none', stroke:s.color, 'stroke-width':s.width || 1.6, ...(s.dash ? {'stroke-dasharray':'6 4'} : {}), 'stroke-linejoin':'round'}, fr.svg); }
+  hover(host, fr, (mx) => { const v = o.x0 + (mx - fr.m.l) / (fr.W - fr.m.l - fr.m.r) * (o.x[1] - o.x[0]) + (o.x[0] - o.x0); const i = Math.round((v - o.x0) / o.dx);
+    if (i < 0 || i >= o.series[0].y.length) return null;
+    const x = fr.X(o.x0 + i*o.dx);
+    return {x, y:fr.m.t + 20, cross:x, html:`<b>${o.xname} = ${(o.x0 + i*o.dx).toFixed(o.xd)} ${o.xunit}</b><br>` + o.series.map(s => `${s.label}: ${s.y[i].toFixed(o.vd)}`).join('<br>')}; });
+}
+function example(){ const E = R.example; if (!E){ $('#exampleRow').remove(); return; }
+  const P = E.psd, n = P.measured.length, all = Object.values(P).flat();
+  const ser = [['measured', 'measured (= B0)', 1.1], ['B1', LABEL.B1, 1.6], [TEAM, LABEL[TEAM], 1.8], ['true', 'true', 1.4, true]].filter(([k]) => P[k]);
+  const hi = Math.max(...all), lo = Math.min(...P.measured);
+  lineChart('#chPsd', '#psdKey', {x:[0, (n-1)*E.df], y:[Math.max(lo - 30, hi - 110), hi + 5], x0:0, dx:E.df, h:300, xlab:'frequency (Hz)', ylab:'PSD (dB (°/s)²/Hz)', xname:'f', xunit:'Hz', xd:0, vd:1,
+    aria:'Power spectral density of measured, B1, team method and true gyro on COMMON demo',
+    series: ser.map(([k, l, w, d]) => ({y:P[k], color:C[k], label:l, width:w, dash:d}))});
+  const W = E.window, S = W.series, keys = [['measured', 'measured', 1], ['B1', LABEL.B1, 2], [TEAM, LABEL[TEAM], 2.2], ['true', 'true', 1.8, true]].filter(([k]) => S[k]);
+  const core = ['true', 'B1', TEAM].filter(k => S[k]).flatMap(k => S[k]); const lo2 = Math.min(...core), hi2 = Math.max(...core), pad = (hi2 - lo2)*.25;
+  $('#winHead').textContent = `Time, 0.1 s of fast motion, gyro ${W.axis} (${E.dataset})`;
+  const d2 = row('B1', 'demo'), t2 = row(TEAM, 'demo');
+  if (d2 && t2 && d2.M2 && t2.M2) $('#winNote').textContent = `Both filters follow the true roll rate late; on this dataset B1 lags ${f(d2.M2, 2)} ms and RPM-Notch ${f(t2.M2, 2)} ms (about ${Math.round(d2.M2 / t2.M2)}× less), which is what M1 and M2 measure.`;
+  lineChart('#chWin', '#winKey', {x:[W.t0, W.t0 + (S.true.length - 1)*W.dt], y:[lo2 - pad, hi2 + pad], x0:W.t0, dx:W.dt, h:300, xlab:'time (s)', ylab:'rate (°/s)', xname:'t', xunit:'s', xd:4, vd:2,
+    aria:'Time window of the true roll rate, measured and filtered signals',
+    series: keys.map(([k, l, w, d]) => ({y:S[k], color:C[k], label:l, width:w, dash:d}))});
+}
+function teamTable(){
+  const G = R.groups.gyro, ms = ['B1', TEAM, 'RPM-Notch-degraded'].filter(has);
+  const groups = Object.keys(G).filter(g => !g.startsWith('COMMON'));
+  const head = '<tr><th>Level / case</th>' + ms.map(m => `<th class="n">M1 ${m === TEAM ? 'team' : m === 'B1' ? 'B1' : 'degraded'}</th>`).join('') +
+    ms.map(m => `<th class="n">M3 ${m === TEAM ? 'team' : m === 'B1' ? 'B1' : 'degraded'}</th>`).join('') + ms.map(m => `<th class="n">gate ${m === TEAM ? 'team' : m === 'B1' ? 'B1' : 'degraded'}</th>`).join('') + '</tr>';
+  const body = groups.map(g => { const p = G[g];
+    return `<tr><td>${g.replace('level ', '').replace('team ', '')}</td>` + ms.map(m => `<td class="n">${p[m] ? f(p[m].M1, 3) : ''}</td>`).join('') +
+      ms.map(m => `<td class="n">${p[m] ? f(p[m].M3, 1).replace('-', '−') : ''}</td>`).join('') +
+      ms.map(m => { if (!p[m]) return '<td></td>'; const full = p[m].pass === p[m].n; return `<td class="n ${full ? 'yes' : 'no'}">${p[m].pass}/${p[m].n}</td>`; }).join('') + '</tr>'; }).join('');
+  $('#teamTable').innerHTML = head + body;
+  if (has(TEAM)){
+    const weak = groups.filter(g => G[g][TEAM] && G[g][TEAM].pass < G[g][TEAM].n).map(g => g.replace('level ', '').replace('team ', ''));
+    const deg = 'RPM-Notch-degraded', allPass = m => groups.every(g => !G[g][m] || G[g][m].pass === G[g][m].n);
+    const bb = groups.filter(g => !/L0|L1/.test(g)), d2 = bb.map(g => G[g][TEAM] && G[g][TEAM].M2).filter(v => v != null), b2 = groups.map(g => G[g].B1 && G[g].B1.M2).filter(v => v != null);
+    const cm = COMMON.map(d => row(TEAM, d)).filter(r => r && r.M2 != null).map(r => r.M2);
+    const lo = f(Math.min(...d2), 1), hi = f(Math.max(...d2), 1), rng = lo === hi ? `about ${lo} ms` : `${lo}–${hi} ms`, c2 = cm.length ? f(cm.reduce((a, b) => a + b) / cm.length, 2) : 'n/a';
+    $('#teamNote').innerHTML = (weak.length ? `<b>Limit:</b> the team method fails the gate on some datasets of ${weak.join(', ')}. ` : `The team method passes the gate on every level and case${has(deg) && allPass(deg) ? ', also with degraded RPM' : ''}. `) +
+      `<b>The price, stated plainly:</b> where broadband vibration and the 140 Hz resonance are present, notches are not enough and the running decision adds part of the low-pass back, so the delay is ${rng} instead of ${c2} ms on COMMON (B1: ${f(Math.max(...b2), 1)} ms). On L0 and L1 (harmonics only, like COMMON) the delay stays near 1 ms.`;
+  }
+}
+if (R){ header(); params(); rankTable(); chartM1(); chartTrade(); example(); teamTable(); }
+</script>
+</body>
+</html>
