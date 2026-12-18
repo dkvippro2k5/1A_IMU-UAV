@@ -12,7 +12,7 @@ Generates data from real NeuroBEM flights and writes them in the UAV-IMU-COMMON 
 | `levels.py` | generator levels L0–L2 (baseline and upgrades, one effect added per level) into `data/levels/` |
 | `challenge.py` | challenge data 0.5.0 for the cross-test (faulty RPM telemetry, drifting resonance, damaged propeller, other vibration orders, throttle punches, fast motion, resonance sweep, strong orders, gyro saturation) into `data/challenge/` |
 | `plot_check.py` | check figures and RPM-tracking measurement, saved in `artifacts/raw_check/` |
-| `export_viewer.py`, `export_compare.py` | export data for the viewer pages in `artifacts/` |
+| `export_compare.py` | exports the simulated vs measured (INSANE) vibration comparison for `artifacts/compare_viewer/` |
 | `paths.py` | paths and case list |
 
 - **Full description** (models, equations, parameters, data sets, limits): [docs/data-generator.md](../../docs/data-generator.md).

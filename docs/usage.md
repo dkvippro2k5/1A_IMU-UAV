@@ -54,7 +54,6 @@ The COMMON repository's tools also read the team data, for example:
 ## Viewer pages
 
 ```text
-python -m src.data_generator.export_viewer    # data for the NeuroBEM page (reference data, not the team data)
 python -m src.data_generator.export_compare   # data for the INSANE comparison page
 python artifacts/build_standalone.py          # bundle artifacts/*.html, open by double-click
 ```

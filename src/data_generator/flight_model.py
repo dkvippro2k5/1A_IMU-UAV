@@ -16,7 +16,7 @@ Conventions: world frame z up; body frame FLU; quaternion x,y,z,w rotates body -
 force in the body frame (+9.81 on z in hover); `vel` in the body frame; `motor` in rad/s, in NeuroBEM column order
 (mot1 rear-right, mot2 front-right, mot3 rear-left, mot4 front-left), which to_common() maps to the COMMON order.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.spatial.transform import Rotation
