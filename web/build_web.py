@@ -3,8 +3,11 @@
     python -m src.run_all --methods b0 b1 rpm_notch rpm_notch_degraded    # scores -> artifacts/results/
     python web/build_web.py                                               # -> web/data/results.js, web/baseline_viewer.html
 
-Every number on the website comes from this script: the scorer's CSV files (artifacts/results/scores_<method>.csv)
-and one example computed here on COMMON `demo` (spectrum and a time window of B1 and the team method).
+Every number on the website comes from this script: the scorer's CSV files (artifacts/results/scores_<method>.csv and
+artifacts/results/challenge/), the baseline comparison (reports/rpm_notch_baselines.md, written by
+src/algorithm/tune_rpm_notch.py), the cost count (src/algorithm/runtime_check.py), and examples computed here:
+COMMON `demo` (spectrum, time window), one team flight (motor speeds and the running decision over time) and the
+synthetic counterexample of tests/test_rpm_notch.py (motion on a folded harmonic).
 Run it again after any new result; never edit web/data/results.js by hand.
 Needs data/baseline (COMMON) for the example; the rest needs only the CSV files.
 """
@@ -25,8 +28,15 @@ from src.algorithm.run import METHODS, load_input          # noqa: E402
 from dataclasses import asdict                             # noqa: E402
 from src.algorithm.rpm_notch import DEFAULT                # noqa: E402
 from src.evaluator.report import gate_row, read_scores, summarise   # noqa: E402
+from src.algorithm import rpm_notch as RN                  # noqa: E402
+from src.algorithm.baseline import b1_lowpass, B1_FC_HZ    # noqa: E402
+from src.algorithm.runtime_check import cost               # noqa: E402
+from src.evaluator.metrics import compute_m3               # noqa: E402
 
 RESULTS = ROOT / "artifacts" / "results"
+BASELINES_MD = ROOT / "reports" / "rpm_notch_baselines.md"
+RUNTIME_MD = ROOT / "reports" / "rpm_notch_runtime.md"
+TIMELINE = ROOT / "data" / "advanced" / "medium" / "e3_random"
 OUT = ROOT / "web"
 ORDER = ["B0", "B1", "RPM-Notch", "RPM-Notch-degraded"]
 EXAMPLE = ROOT / "data" / "baseline" / "demo_input.npz"
@@ -110,6 +120,90 @@ def example(methods):
             "motor_hz": [round(float(v), 1) for v in motor_hz]}
 
 
+def challenge_rows():
+    """Per-dataset gyro and accel rows of the challenge run (artifacts/results/challenge), if present."""
+    out = {}
+    for name in ORDER:
+        path = RESULTS / "challenge" / f"scores_{name}.csv"
+        if path.is_file():
+            out[name] = [{"dataset": r["dataset"], "sensor": r["sensor"], "M1": num(r["M1"]), "M2": num(r["M2_ms"]),
+                          "M3": num(r["M3_db"]), "eligible": r["eligible"]}
+                         for r in read_scores(path) if r["sensor"] and r["dataset"] != "BASELINE_AVERAGE"]
+    return out
+
+
+def baselines():
+    """Evaluation tables of reports/rpm_notch_baselines.md: {set: [{variant, pass, n, M1, ratio, M2, M2max, dM3}]}."""
+    if not BASELINES_MD.is_file():
+        return None
+    text = BASELINES_MD.read_text(encoding="utf-8").split("## Choice on tune data")[0]
+    sets, current = {}, None
+    names = {"baseline": "COMMON", "advanced": "team eval", "levels": "levels eval", "challenge": "challenge eval"}
+    for line in text.splitlines():
+        if " datasets of data/" in line:
+            current = names[line.split("data/")[1].split(" ")[0]]
+            sets[current] = []
+        elif current and line.startswith("| ") and not line.startswith("| Variant"):
+            c = [x.strip() for x in line.strip("|").split("|")]
+            k, n = c[1].split("/")
+            sets[current].append({"variant": c[0], "pass": int(k), "n": int(n), "M1": float(c[2]), "ratio": float(c[3]),
+                                  "M2": float(c[4]), "M2max": float(c[5]), "dM3": float(c[6].replace("−", "-"))})
+    return sets
+
+
+def runtime():
+    """Operation and memory count, and the largest float32 - float64 difference of reports/rpm_notch_runtime.md."""
+    c = cost(2000.0)
+    out = {"biquads": c["biquads per axis"], "flops": c["flops per sample (2 sensors x 3 axes)"],
+           "mflops": round([v for k, v in c.items() if k.startswith("Mflop/s")][0], 2),
+           "state_bytes": c["filter state (bytes)"], "ring_bytes": c["ring buffers (bytes)"]}
+    if RUNTIME_MD.is_file():
+        rows = [ln.split("|") for ln in RUNTIME_MD.read_text(encoding="utf-8").split("## 3.")[1].splitlines()
+                if ln.startswith("| ") and ("gyro" in ln or "acc" in ln) and "sensor" not in ln]
+        out["f32_max_diff"] = {s: max(float(r[3]) for r in rows if r[2].strip() == s) for s in ("gyro", "acc")}
+        out["f32_same_m1"] = all(r[4].strip() == r[5].strip() for r in rows)
+    return out
+
+
+def timeline():
+    """One team flight: motor speeds, active notches and the running decision alpha, every 50 ms (gyro)."""
+    path = Path(f"{TIMELINE}_input.npz")
+    if not path.is_file():
+        print(f"[web] {path} not found: timeline skipped")
+        return None
+    inp = load_input(path)
+    with np.load(f"{TIMELINE}_truth.npz") as z:
+        true = z["gyro_true"]
+    fs = float(inp["meta"]["fs"])
+    f_motor = RN.rpm_hz(inp["motor_speed"], fs)
+    y, d = RN.filter_sensor(inp["gyro_meas"], f_motor, fs, "gyro", details=True)
+    step = int(round(0.05 * fs))
+    seg = lambda a: a[: len(a) // step * step].reshape(-1, step, *a.shape[1:]).mean(axis=1)
+    rate = np.rad2deg(np.linalg.norm(true, axis=1))
+    return {"dataset": "team medium / e3_random (eval)", "dt": 0.05,
+            "motor_hz": [[round(float(v), 1) for v in col] for col in seg(f_motor).T],
+            "alpha": [round(float(v), 3) for v in seg(d["alpha"].mean(axis=1))],
+            "rate": [round(float(v), 1) for v in seg(rate)]}
+
+
+def counterexample():
+    """Synthetic limit of tests/test_rpm_notch.py: 60 Hz motion on the folded 3rd harmonic of a 313.3 Hz motor."""
+    fs = 1000.0
+    t = np.arange(5000) / fs
+    motion = np.sin(2 * np.pi * 60 * t)
+    x = np.repeat((motion + 0.01 * np.sin(2 * np.pi * 200 * t))[:, None], 3, axis=1)
+    w = 2 * np.pi * np.tile([940 / 3, 280, 290, 300], (len(t), 1))
+    y = RN.filter_sensor(x, RN.rpm_hz(w, fs), fs, "gyro")
+    b1 = b1_lowpass(x, B1_FC_HZ["gyro"], fs)
+    amp = lambda s: float(2 * abs((s[500:-500, 0] * np.exp(-2j * np.pi * 60 * t[500:-500])).mean()))
+    s0, n = 3000, 60
+    return {"fs": fs, "t0": s0 / fs, "series": {k: [round(float(v), 4) for v in s[s0:s0 + n, 0]]
+                                                for k, s in (("true", x - 0.01 * np.sin(2 * np.pi * 200 * t)[:, None]),
+                                                             ("B1", b1), ("RPM-Notch", y))},
+            "amp": {"B1": round(amp(b1), 4), "RPM-Notch": round(amp(y), 6)},
+            "m3": {k: round(compute_m3(v, x, fs)["value"], 2) for k, v in (("B1", b1), ("RPM-Notch", y))}}
+
+
 def viewer():
     """Standalone copy of the baseline viewer (team and COMMON data only, no NeuroBEM/INSANE)."""
     subprocess.run([sys.executable, str(ROOT / "artifacts" / "build_standalone.py"), "baseline_viewer"],
@@ -124,7 +218,8 @@ def main():
             "interface_version": project["interface_version"], "data_version": "0.3.0",
             "methods": methods, "rows": rows, "groups": groups, "ranking": ranking,
             "params": {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(DEFAULT).items()},
-            "example": example(methods)}
+            "example": example(methods), "challenge": challenge_rows(), "baselines": baselines(),
+            "runtime": runtime(), "timeline": timeline(), "counterexample": counterexample()}
     (OUT / "data").mkdir(parents=True, exist_ok=True)
     js = "// generated by web/build_web.py; do not edit\nwindow.RESULTS = " + json.dumps(data, ensure_ascii=False) + ";\n"
     (OUT / "data" / "results.js").write_text(js, encoding="utf-8")

@@ -12,7 +12,7 @@ Writes three things:
 
 Streaming: the reference implementation takes a whole flight, but every output sample uses past input and RPM only.
 tests/test_algorithm.py (test_output_before_k_does_not_depend_on_samples_after_k) checks that the output up to k is
-the same when everything after k is changed, which is what a sample-by-sample run would produce.
+the same when everything after k is changed, so a sample-by-sample run gives the same output up to rounding.
 """
 from __future__ import annotations
 
@@ -43,16 +43,16 @@ def cost(fs, p: R.Params = R.DEFAULT, motors=4, axes=3, sensors=2, bytes_per_val
     per_sensor = {
         "biquads per axis": biquads,
         "flops per axis (biquads)": biquads * FLOPS_PER_BIQUAD,
-        "flops per axis (powers, alpha, blend)": running * 3 + 12,   # products + running sums, quadratic root, blend
+        "flops per axis (powers, alpha, blend), estimate": running * 3 + 12,   # products, running sums, root, blend
     }
-    flops_sample = sensors * axes * (per_sensor["flops per axis (biquads)"] + per_sensor["flops per axis (powers, alpha, blend)"])
+    flops_sample = sensors * axes * (per_sensor["flops per axis (biquads)"] + per_sensor["flops per axis (powers, alpha, blend), estimate"])
     state_values = sensors * axes * (2 * biquads + running)           # 2 states per biquad, 4 running sums
     ring_values = sensors * axes * running * window
     block = max(1, int(round(p.block_s * fs)))
     return {"fs": fs, "notches": notches, "band-pass sections": bp_sections, **per_sensor,
             "flops per sample (2 sensors x 3 axes)": flops_sample,
-            "Mflop/s": flops_sample * fs / 1e6,
-            "coefficient updates per second": notches * fs / block,   # one cos + one tan per notch and block
+            "Mflop/s (without coefficient updates)": flops_sample * fs / 1e6,
+            "notch coefficient updates per second (one cos and one tan each)": notches * fs / block,   # one cos + one tan per notch and block
             "filter state (bytes)": state_values * bytes_per_value,
             "ring buffers (bytes)": ring_values * bytes_per_value,
             "window (samples)": window}
@@ -141,7 +141,7 @@ def main():
     for k in c2:
         if k == "fs":
             continue
-        fmt = (lambda v: f"{v:.2f}") if k == "Mflop/s" else (lambda v: f"{v:,.0f}")
+        fmt = (lambda v: f"{v:.2f}") if k.startswith("Mflop/s") else (lambda v: f"{v:,.0f}")
         L.append(f"| {k} | {fmt(c2[k])} | {fmt(c1[k])} |")
     L += ["", "The band-pass filters of the running decision (3 signals x 4 sections) cost as much as the 12 notches. "
           "The ring buffers of the 0.25 s window dominate the memory; an exponential average instead of the "

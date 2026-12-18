@@ -5,12 +5,13 @@
 | Case              | Base     | Challenge                                                                       |
 |-------------------|----------|---------------------------------------------------------------------------------|
 | rpm_telemetry     | medium   | motor_speed as ESC telemetry: 10 ms late, updated at 100 Hz, 1 % noise, and three  |
+|                   |          | (IMU signals identical to medium: only motor_speed differs)                      |
 |                   |          | 0.3 s drop-outs where it reads 0. The vibration still follows the real speed.    |
 | resonance_drift   | medium   | frame resonance moves between 120 and 220 Hz (sine, period 20 s) instead of      |
 |                   |          | sitting at 140 Hz, so it crosses the first motor harmonic during the flight.     |
 | prop_damage       | medium   | one damaged or unbalanced propeller: the front-right motor (COMMON index 1)      |
 |                   |          | vibrates 4 times more than the three others, on every harmonic.                  |
-| other_orders      | medium   | vibration also at orders 4 and 6 (other blade counts) and 3.6 (a bearing tone,   |
+| other_orders      | medium   | vibration at orders 4 and 6 too (gains of 1-3 drawn again) (other blade counts) and 3.6 (a bearing tone,   |
 |                   |          | not a whole multiple of the motor speed), above 1 kHz before the sensor filter.  |
 | throttle_punch    | medium   | new maneuvers p1-p4: throttle punches, all motors up by ~250 Hz in 0.2 s, and    |
 |                   |          | horizontal dashes. Vibration jumps with the motor speed.                         |

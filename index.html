@@ -49,20 +49,40 @@ iframe{width:100%;height:1150px;border:1px solid var(--line);border-radius:14px;
 img.fig{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
 ul.tight{margin:6px 0;padding-left:20px} ul.tight li{margin:3px 0}
 footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin:0 8px 8px 0;vertical-align:middle}
+.seg button{border:0;background:#fff;padding:5px 12px;font:inherit;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.seg button.on{background:var(--navy);color:#fff}
+.caveat{margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--b1);background:#FFF6EF;border-radius:6px;font-size:15px;max-width:920px}
+.hm .r{display:grid;grid-template-columns:190px 1fr 92px;align-items:center;gap:10px;margin:3px 0}
+.hm .lab{font-size:13px;color:var(--ink2);text-align:right}.hm .sum{font-size:12.5px;color:var(--ink2)}
+.hm .cells{display:flex;gap:3px;flex-wrap:wrap}.hm .c{width:24px;height:24px;border-radius:5px}
+.hm .gh{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px 200px}
+.ramp{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);margin:6px 0 10px}
+.ramp span.bar{width:240px;height:10px;border-radius:5px}
+.readout{font:13.5px ui-monospace,Consolas,monospace;color:var(--ink);background:#F3F6FA;border-radius:8px;padding:6px 10px;display:inline-block}
+#presentBtn{margin-left:auto;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink2)}
+body.present{font-size:19px}body.present main{max-width:1440px}
+body.present header{min-height:calc(100vh - 50px);display:flex;flex-direction:column;justify-content:center}
+body.present header h1{font-size:58px}body.present header p.lede{font-size:23px}body.present .kpi .v{font-size:42px}body.present .kpi .l{font-size:16px}
+body.present section{min-height:calc(100vh - 50px);padding-top:24px;margin-top:0}
+body.present section>h3{font-size:34px}body.present .note{font-size:16px}body.present .caveat{font-size:18px}
+body.present #reproduce,body.present #explore{display:none}
 @media (max-width:900px){.grid2,.grid3,.kpis{grid-template-columns:1fr} header h1{font-size:30px}}
 </style>
 </head>
 <body>
 <nav><div class="in"><b>Team-01 · IMU UAV</b>
-  <a href="#problem">Problem</a><a href="#data">Data</a><a href="#baseline">Baseline &amp; scoring</a>
-  <a href="#algorithm">Algorithm</a><a href="#results">Results</a><a href="#explore">Explore</a>
-  <a href="#crosstest">Cross-test</a><a href="#reproduce">Reproduce</a><a href="#team">Team</a></div></nav>
+  <a href="#problem">Problem</a><a href="#data">Data</a><a href="#baseline">Scoring</a>
+  <a href="#algorithm">Algorithm</a><a href="#results">Results</a><a href="#ablation">Each part</a><a href="#map">Win / lose</a>
+  <a href="#limits">Limits</a><a href="#crosstest">Cross-test</a><a href="#reproduce">Reproduce</a><a href="#team">Team</a>
+  <button id="presentBtn" title="Presentation mode: one section per screen, arrow keys or space to move">▶ Present (P)</button></div></nav>
 <main>
 
 <header>
   <h1>UAV IMU Vibration Suppression</h1>
   <p class="lede">Motor and propeller vibration corrupts a drone's gyroscope and accelerometer. We remove it with a <b>causal, low-latency filter</b> that uses the motor speeds the flight controller already knows, and we measure it against a shared baseline with the other teams of the topic.</p>
   <div class="kpis" id="kpis"></div>
+  <p class="caveat" id="caveat"></p>
   <p class="note" id="stamp"></p>
 </header>
 
@@ -209,16 +229,19 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
         <li><b>Broadband vibration</b> cannot be notched. The running decision adds only as much low-pass as needed to stay 1 dB below B1 over the last 0.25 s: α = 0 on COMMON (lines only), higher during manoeuvres with broadband vibration. A single decision taken in the first second (hover) passed the gate on only 6 of 20 tune flights.</li>
         <li><b>Robustness</b>: <code>fs</code> from <code>meta</code>. A motor below 20 Hz or with a non-finite speed has its notches off in that block only. Without any <code>motor_speed</code> the notches are off and the output is a blend of input and B1, close to B1's vibration. Also run with degraded RPM (2 ms late, 1 % noise).</li>
         <li><b>Tuning</b>: parameters chosen on team <code>tune</code> flights only (20 datasets); COMMON, <code>eval</code> and the levels were run once, after the choice.</li>
-        <li><b>Known limits</b> (two synthetic counterexamples, kept as tests): motion that falls exactly on a folded harmonic between 30 and 80 Hz is notched away with it; and staying under B1 is aimed at, not guaranteed: strong motion can fool the internal vibration estimate, and notches switching off and on (RPM dropouts) ring. The gate passed on every dataset we ran. On COMMON, <code>demo</code> gives 85 % of the M1 gain (without it about −22 % instead of −51 %), and the accelerometer error is above B1 (it gains on delay only).</li>
+        <li><b>Known limits</b>: staying under B1 is aimed at, not guaranteed, and motion on a folded harmonic between 30 and 80 Hz is removed with it. Two synthetic counterexamples are kept as tests: see <a href="#limits">Limits</a>.</li>
       </ul>
       <table id="paramTable" style="margin-top:8px"></table>
       <p class="note">Details: <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/docs/algorithm.md">algorithm document</a> · <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/reports/rpm_notch_tuning.md">tuning table</a> · code <a href="https://github.com/dkvippro2k5/uav-imu/blob/main/src/algorithm/rpm_notch.py"><code>src/algorithm/rpm_notch.py</code></a>.</p>
     </div>
   </div>
-  <div class="card" style="margin-top:18px">
-    <h4>The decision during a flight</h4>
-    <img class="fig" style="max-width:760px;display:block;margin:0 auto" src="reports/figures/rpm_notch_decision.png" alt="Team data medium, t2_line_osc, gyro: motor speeds on top; alpha per axis in the middle, low in hover and higher during manoeuvres; at the bottom the vibration power of the last 0.25 s, where notches alone stay above B1 and the output stays just under B1" loading="lazy">
-    <p class="note">Team data <code>medium</code> / <code>t2_line_osc</code> (a tune flight), gyro. Top: motor speeds. Middle: α per axis, low in hover and higher during manoeuvres. Bottom: vibration power over the last 0.25 s relative to the input; notches alone (orange) leave the broadband vibration, the output (green) stays just under B1 (black).</p>
+  <div class="card" style="margin-top:18px" id="tlCard">
+    <h4 id="tlHead">One flight, the method at work</h4>
+    <p class="note" style="margin-top:0">Top: the four motor speeds, which the notches follow (each notch sits at 1, 2 and 3 × these). Bottom: how much low-pass the running decision adds (α, mean of the 3 axes) and the true rotation rate. α stays low in hover and rises when manoeuvres bring broadband vibration. Hover to read, or press play.</p>
+    <button class="seg" id="tlPlay" style="padding:5px 12px;cursor:pointer;background:#fff">▶ play</button> <span class="readout" id="tlRead">t = 0.0 s</span>
+    <div class="chart" id="chTlMotor"></div>
+    <div class="key" id="tlKey"></div>
+    <div class="chart" id="chTlAlpha"></div>
   </div>
 </section>
 
@@ -247,7 +270,7 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
       <h4 id="psdHead">Spectrum, COMMON demo, gyro (3 axes pooled)</h4>
       <div class="key" id="psdKey"></div>
       <div class="chart" id="chPsd"></div>
-      <p class="note">B1 attenuates the motor lines only partly (≈ −8 dB at 150 Hz). The notches follow the lines as the motors speed up and slow down and remove most of them; overall vibration left is ≈ −25 dB against −10 dB for B1. Above ≈ 400 Hz B1 goes lower, because a low-pass keeps falling while the notches leave the white noise untouched.</p>
+      <p class="note" id="psdNote"></p>
     </div>
     <div class="card">
       <h4 id="winHead">Time, 0.1 s of fast motion</h4>
@@ -261,6 +284,57 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
     <p class="note" style="margin-top:0">Mean over the 8 maneuvers of each level or case. <i>gate</i> = datasets passing M2 ≤ 3 ms and M3 ≤ B1.</p>
     <div style="overflow-x:auto"><table id="teamTable"></table></div>
     <p class="note" id="teamNote"></p>
+  </div>
+</section>
+
+<!-- ============================================================ ABLATION -->
+<section id="ablation">
+  <h2>Is each part needed?</h2>
+  <h3>Against stronger baselines, chosen on tune data and run once</h3>
+  <div class="grid2">
+    <div class="card">
+      <div class="seg" id="abSets"></div>
+      <div class="key" id="abKey"></div>
+      <div class="chart" id="chAb"></div>
+      <p class="note">Each point is one method, numbered as in the table. Lower is less error than B1, left is less delay. A hollow point fails the gate on some datasets of the set.</p>
+    </div>
+    <div class="card">
+      <table id="abTable"></table>
+      <ul class="tight note" id="abNotes"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ WIN / LOSE MAP -->
+<section id="map">
+  <h2>Where it wins, where it loses</h2>
+  <h3>Every dataset against B1, not only the mean</h3>
+  <div class="card">
+    <div class="seg" id="mapSensor"></div><div class="seg" id="mapMethod"></div>
+    <div class="ramp"><span>better than B1</span><span class="bar" id="mapRamp"></span><span>worse than B1</span><span id="mapRange"></span></div>
+    <div class="hm" id="hm"></div>
+    <p class="note" id="mapNote"></p>
+  </div>
+</section>
+
+<!-- ============================================================ LIMITS -->
+<section id="limits">
+  <h2>Limits</h2>
+  <h3>What the method cannot do, stated before it is asked</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>Counterexample: motion on a folded harmonic</h4>
+      <p class="note" style="margin-top:0" id="ceNote"></p>
+      <div class="key" id="ceKey"></div>
+      <div class="chart" id="chCe"></div>
+    </div>
+    <div class="card">
+      <h4>Known limits</h4>
+      <ul class="tight" id="limitList"></ul>
+      <h4 style="margin-top:16px">On a flight controller (counted, not measured)</h4>
+      <div class="kpis" id="costKpis" style="grid-template-columns:repeat(3,1fr);margin:8px 0"></div>
+      <p class="note" id="costNote"></p>
+    </div>
   </div>
 </section>
 
@@ -499,7 +573,190 @@ function teamTable(){
       `<b>The price, stated plainly:</b> where broadband vibration and the 140 Hz resonance are present, notches are not enough and the running decision adds part of the low-pass back, so the delay is ${rng} instead of ${c2} ms on COMMON (B1: ${f(Math.max(...b2), 1)} ms). On L0 and L1 (harmonics only, like COMMON) the delay stays near 1 ms.`;
   }
 }
-if (R){ header(); params(); rankTable(); chartM1(); chartTrade(); example(); teamTable(); }
+/* ---------- honest caveat under the headline numbers ---------- */
+function caveat(){
+  const t = COMMON.map(d => [d, row(TEAM, d), row('B1', d)]).filter(x => x[1] && x[2]);
+  if (t.length < 2){ $('#caveat').remove(); return; }
+  const red = t.map(([d, a, b]) => [d, b.M1 - a.M1]), tot = red.reduce((s, x) => s + x[1], 0);
+  const top = red.reduce((a, b) => b[1] > a[1] ? b : a), rest = t.filter(x => x[0] !== top[0]);
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const all = Math.round(100 * (1 - mean(t.map(x => x[1].M1)) / mean(t.map(x => x[2].M1))));
+  const wo = Math.round(100 * (1 - mean(rest.map(x => x[1].M1)) / mean(rest.map(x => x[2].M1))));
+  const acc = COMMON.map(d => [row(TEAM, d, 'acc'), row('B1', d, 'acc')]).filter(x => x[0] && x[1]);
+  const accWorse = acc.filter(([a, b]) => a.M1 > b.M1).length;
+  $('#caveat').innerHTML = `<b>Read with care.</b> <code>${top[0]}</code> gives ${Math.round(100 * top[1] / tot)} % of the error reduction on COMMON: without it the gyro error is ${wo} % below B1 instead of ${all} %. The accelerometer error is above B1 on ${accWorse} of ${acc.length} COMMON datasets (it gains on delay only). All data are synthetic. <a href="#limits">Limits</a>.`;
+}
+
+/* ---------- spectrum note from the data ---------- */
+function psdNote(){
+  const a = row(TEAM, 'demo'), b = row('B1', 'demo'); if (!a || !b){ $('#psdNote').remove(); return; }
+  $('#psdNote').textContent = `B1 attenuates the motor lines only partly. The notches follow the lines as the motors speed up and slow down and remove most of them: vibration left on this flight is ${f(a.M3, 1).replace('-', '−')} dB against ${f(b.M3, 1).replace('-', '−')} dB for B1. At the highest frequencies B1 goes lower, because a low-pass keeps falling while the notches leave the white noise untouched.`;
+}
+
+/* ---------- one flight over time ---------- */
+function timelineChart(){
+  const T = R.timeline; if (!T){ $('#tlCard').remove(); return; }
+  $('#tlHead').textContent = `One flight, the method at work (${T.dataset}, gyro)`;
+  const n = T.alpha.length, tmax = (n - 1) * T.dt, ts = i => i * T.dt;
+  const mot = T.motor_hz, mlo = Math.min(...mot.flat()), mhi = Math.max(...mot.flat());
+  const grey = ['#0B4A8F', '#3C7DC4', '#7FAEE6', '#9AA7B8'];
+  const fa = frame($('#chTlMotor'), {x:[0, tmax], y:[Math.floor(mlo / 50) * 50, Math.ceil(mhi / 50) * 50], w:1100, h:220, xn:10, ylab:'motor (Hz)', aria:'Four motor speeds over the flight'});
+  mot.forEach((col, m) => { let d = ''; col.forEach((v, i) => d += (i ? 'L' : 'M') + fa.X(ts(i)).toFixed(1) + ',' + fa.Y(v).toFixed(1)); el('path', {d, fill:'none', stroke:grey[m], 'stroke-width':1.3}, fa.svg); });
+  const rmax = Math.max(...T.rate);
+  const fb = frame($('#chTlAlpha'), {x:[0, tmax], y:[0, 1], w:1100, h:240, xn:10, xlab:'time (s)', ylab:'α', aria:'Running decision alpha and true rotation rate over the flight'});
+  let d = `M${fb.X(0)},${fb.Y(0)}`; T.alpha.forEach((v, i) => d += `L${fb.X(ts(i)).toFixed(1)},${fb.Y(v).toFixed(1)}`); d += `L${fb.X(tmax)},${fb.Y(0)}z`;
+  el('path', {d, fill:'#FCEBDD', stroke:'#E0601C', 'stroke-width':1.4}, fb.svg);
+  let r = ''; T.rate.forEach((v, i) => r += (i ? 'L' : 'M') + fb.X(ts(i)).toFixed(1) + ',' + fb.Y(v / rmax).toFixed(1));
+  el('path', {d:r, fill:'none', stroke:'#13233A', 'stroke-width':1.1, 'stroke-dasharray':'4 3'}, fb.svg);
+  key('#tlKey', [['#3C7DC4', 'motor speeds (top)'], ['#E0601C', 'α: share of the low-pass branch'], ['#13233A', `true rotation rate (scaled, max ${Math.round(rmax)} °/s)`, true]]);
+  const curs = [fa, fb].map(fr => el('line', {y1:fr.m.t, y2:fr.H - fr.m.b, stroke:'#13233A', 'stroke-width':1.2, opacity:0}, fr.svg));
+  const show = i => { i = Math.max(0, Math.min(n - 1, i)); const x = [fa, fb].map(fr => fr.X(ts(i)));
+    curs.forEach((c, k) => { c.setAttribute('x1', x[k]); c.setAttribute('x2', x[k]); c.setAttribute('opacity', .7); });
+    const m = mot.map(c => c[i]);
+    $('#tlRead').textContent = `t = ${ts(i).toFixed(1)} s · motors ${Math.round(Math.min(...m))}–${Math.round(Math.max(...m))} Hz · α = ${T.alpha[i].toFixed(2)} · rotation ${Math.round(T.rate[i])} °/s`; };
+  [fa, fb].forEach(fr => fr.svg.addEventListener('mousemove', ev => { const rc = fr.svg.getBoundingClientRect(), s = fr.svg.viewBox.baseVal.width / rc.width;
+    const v = ((ev.clientX - rc.left) * s - fr.m.l) / (fr.W - fr.m.l - fr.m.r) * tmax; show(Math.round(v / T.dt)); }));
+  let timer = null;
+  $('#tlPlay').addEventListener('click', () => { if (timer){ clearInterval(timer); timer = null; $('#tlPlay').textContent = '▶ play'; return; }
+    let i = 0; $('#tlPlay').textContent = '❚❚ pause';
+    timer = setInterval(() => { show(i); i += 2; if (i >= n){ clearInterval(timer); timer = null; $('#tlPlay').textContent = '▶ play'; } }, 40); });
+  show(0);
+}
+
+/* ---------- ablation: stronger baselines ---------- */
+const AB_SHORT = v => v.startsWith('B1') ? 'B1 (= best Butterworth on tune)' : v === 'RPM-Notch (chosen)' ? 'RPM-Notch (team)' :
+  v.startsWith('notches only') ? 'notches only, α = 0' : v.startsWith('notches + B1') ? 'notches + B1, α = 1' :
+  v.startsWith('RPM notches, constant') ? 'RPM notches, constant ' + v.split('constant ')[1].replace('alpha', 'α') :
+  v.startsWith('fixed notches (hover speed), constant') ? 'notches frozen at hover, constant ' + v.split('constant ')[1].replace('alpha', 'α') :
+  v.startsWith('fixed notches') ? 'notches frozen at hover, running α' : v;
+function ablation(){
+  const B = R.baselines; if (!B){ $('#ablation').remove(); return; }
+  const sets = Object.keys(B); let cur = sets.includes('team eval') ? 'team eval' : sets[0];
+  const colour = v => v.startsWith('B1') ? C.B1 : v === 'RPM-Notch (chosen)' ? C[TEAM] : v.includes('degraded') ? '#7FAEE6' : '#6B7787';
+  const draw = () => {
+    $('#abSets').innerHTML = sets.map(s => `<button class="${s === cur ? 'on' : ''}" data-s="${s}">${s} (${B[s][0].n})</button>`).join('');
+    $('#abSets').querySelectorAll('button').forEach(b => b.onclick = () => { cur = b.dataset.s; draw(); });
+    const P = B[cur], host = $('#chAb'); host.innerHTML = '';
+    key('#abKey', [[C[TEAM], 'team method'], [C.B1, 'B1'], ['#6B7787', 'other baselines']]);
+    const xs = P.map(p => p.M2), ys = P.map(p => p.ratio);
+    const fr = frame(host, {x:[0, Math.max(3.2, ...xs) + .2], y:[Math.min(.4, ...ys) - .05, Math.max(1.2, ...ys) + .05], h:330, xlab:'mean delay M2 (ms)', ylab:'M1 / M1 of B1', aria:'Error relative to B1 against delay for each method'});
+    el('line', {x1:fr.X(3), x2:fr.X(3), y1:fr.m.t, y2:fr.H - fr.m.b, stroke:'#B3261E', 'stroke-dasharray':'4 3'}, fr.svg);
+    el('text', {x:fr.X(3) - 4, y:fr.m.t + 12, 'text-anchor':'end', 'font-size':11, fill:'#B3261E'}, fr.svg).textContent = '3 ms gate';
+    el('line', {x1:fr.m.l, x2:fr.W - fr.m.r, y1:fr.Y(1), y2:fr.Y(1), stroke:C.B1, 'stroke-dasharray':'2 3'}, fr.svg);
+    const hits = [];
+    P.forEach((p, i) => { const cx = fr.X(p.M2), cy = fr.Y(p.ratio), ok = p.pass === p.n, c = colour(p.variant);
+      el('circle', {cx, cy, r:p.variant === 'RPM-Notch (chosen)' ? 9 : 7.5, fill: ok ? c : '#fff', stroke:c, 'stroke-width':2}, fr.svg);
+      el('text', {x:cx, y:cy + 4, 'text-anchor':'middle', 'font-size':10.5, 'font-weight':700, fill: ok ? '#fff' : c}, fr.svg).textContent = i + 1;
+      hits.push({x:cx, y:cy, html:`<b>${i + 1}. ${AB_SHORT(p.variant)}</b><br>M1 ${f(p.M1, 3)} °/s (${f(p.ratio, 3)} × B1) · M2 ${f(p.M2, 2)} ms<br>gate ${p.pass}/${p.n}`}); });
+    hover(host, fr, (mx, my) => { let b = null, bd = 300; for (const h of hits){ const d = (h.x - mx) ** 2 + (h.y - my) ** 2; if (d < bd){ bd = d; b = h; } } return b; });
+    $('#abTable').innerHTML = '<tr><th>#</th><th>Method</th><th class="n">gate</th><th class="n">M1 (°/s)</th><th class="n">× B1</th><th class="n">M2 (ms)</th></tr>' +
+      P.map((p, i) => `<tr><td>${i + 1}</td><td>${AB_SHORT(p.variant)}</td><td class="n ${p.pass === p.n ? 'yes' : 'no'}">${p.pass}/${p.n}</td><td class="n">${f(p.M1, 3)}</td><td class="n">${f(p.ratio, 3)}</td><td class="n">${f(p.M2, 2)}</td></tr>`).join('');
+    const g = k => P.find(p => p.variant.startsWith(k)), tm = g('RPM-Notch (chosen)'), fx = g('fixed notches (hover speed), running'), ca = g('RPM notches, constant'), no = g('notches only');
+    const notes = [];
+    if (tm && fx) notes.push(`<b>Following the RPM matters:</b> notches frozen at the hover speed give ${f(fx.M1, 3)} °/s instead of ${f(tm.M1, 3)}.`);
+    if (tm && ca) notes.push(`<b>The running decision matters:</b> a constant α must suit the worst tune flight, so it costs ${f(ca.M2, 2)} ms instead of ${f(tm.M2, 2)}${ca.pass < ca.n ? ` and still fails ${ca.n - ca.pass} of ${ca.n}` : ''}.`);
+    if (no) notes.push(`<b>Notches alone</b> pass the gate on ${no.pass} of ${no.n}: broadband vibration needs some low-pass.`);
+    notes.push('<b>No better Butterworth:</b> over orders 1–4 and cut-offs 60–200 Hz, the best one that passes on all tune flights is B1 itself (partly by construction: the gate is M3 ≤ B1).');
+    $('#abNotes').innerHTML = notes.map(n => `<li>${n}</li>`).join('');
+  };
+  draw();
+}
+
+/* ---------- every dataset against B1 ---------- */
+function groupOf(ds){ const p = ds.split('/');
+  if (p[0] === 'baseline') return ['COMMON', 'COMMON'];
+  if (p[0] === 'levels') return ['generator levels', p[1].split('_')[0]];
+  if (p[0] === 'advanced') return ['team data 0.3.0', p[1]];
+  if (p[0] === 'challenge') return ['challenge data 0.5.0', p[1].replace(/_/g, ' ')];
+  return ['other', p[0]]; }
+function mapColour(r){ const d = Math.max(-1, Math.min(1, Math.log2(r)));          // -1: half of B1's error, +1: twice
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const grey = [233, 237, 242], blue = [27, 95, 176], orange = [194, 78, 16];
+  const c = d < 0 ? mix(grey, blue, Math.min(1, -d * 1.6)) : mix(grey, orange, Math.min(1, d * 1.6)); return `rgb(${c.join(',')})`; }
+function winMap(){
+  let sensor = 'gyro', method = TEAM;
+  const all = m => (R.rows[m] || []).concat((R.challenge || {})[m] || []);
+  $('#mapRamp').style.background = `linear-gradient(90deg, ${mapColour(0.5)}, ${mapColour(0.8)}, ${mapColour(1)}, ${mapColour(1.25)}, ${mapColour(2)})`;
+  $('#mapRange').textContent = '(scale: ½ × to 2 × the error of B1)';
+  const draw = () => {
+    $('#mapSensor').innerHTML = ['gyro', 'acc'].map(s => `<button class="${s === sensor ? 'on' : ''}" data-v="${s}">${s === 'gyro' ? 'gyroscope' : 'accelerometer'}</button>`).join('');
+    $('#mapMethod').innerHTML = [TEAM, 'RPM-Notch-degraded'].filter(has).map(m => `<button class="${m === method ? 'on' : ''}" data-v="${m}">${m === TEAM ? 'exact RPM' : 'degraded RPM'}</button>`).join('');
+    $('#mapSensor').querySelectorAll('button').forEach(b => b.onclick = () => { sensor = b.dataset.v; draw(); });
+    $('#mapMethod').querySelectorAll('button').forEach(b => b.onclick = () => { method = b.dataset.v; draw(); });
+    const b1 = Object.fromEntries(all('B1').filter(r => r.sensor === sensor).map(r => [r.dataset, r]));
+    const groups = {}; let better = 0, worse = 0, n = 0;
+    for (const r of all(method)){ if (r.sensor !== sensor || !b1[r.dataset] || r.M1 == null) continue;
+      const [big, small] = groupOf(r.dataset), ratio = r.M1 / b1[r.dataset].M1;
+      ((groups[big] = groups[big] || {})[small] = groups[big][small] || []).push({ds:r.dataset, ratio, r, b:b1[r.dataset]});
+      n++; if (ratio < 1) better++; else worse++; }
+    const unit = sensor === 'gyro' ? '°/s' : 'm/s²';
+    let html = '';
+    const order = ['COMMON', 'generator levels', 'team data 0.3.0', 'challenge data 0.5.0'];
+    for (const [big, smalls] of Object.entries(groups).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))){
+      html += `<div class="gh">${big}</div>`;
+      for (const [small, cells] of Object.entries(smalls)){
+        const w = cells.filter(c => c.ratio < 1).length;
+        html += `<div class="r"><div class="lab">${small}</div><div class="cells">` + cells.map(c => `<div class="c" style="background:${mapColour(c.ratio)}" data-tip="<b>${c.ds}</b><br>M1 ${f(c.r.M1, 4)} vs B1 ${f(c.b.M1, 4)} ${unit} (${c.ratio < 1 ? '−' : '+'}${Math.abs(Math.round(100 * (c.ratio - 1)))} %)<br>gate ${c.r.eligible || '—'}"></div>`).join('') + `</div><div class="sum">${w}/${cells.length} better</div></div>`;
+      }
+    }
+    $('#hm').innerHTML = html;
+    $('#hm').querySelectorAll('.c').forEach(c => { c.onmousemove = ev => { const t = $('#tip'); t.innerHTML = c.dataset.tip; t.style.opacity = 1;
+      t.style.left = (ev.pageX + 12) + 'px'; t.style.top = (ev.pageY - t.offsetHeight - 10) + 'px'; }; c.onmouseleave = () => $('#tip').style.opacity = 0; });
+    $('#mapNote').innerHTML = `${method === TEAM ? 'Exact RPM' : 'Degraded RPM'}, ${sensor === 'gyro' ? 'gyroscope' : 'accelerometer'}: M1 below B1 on <b>${better} of ${n}</b> datasets, above on ${worse}. Each square is one flight (tune and eval). ` +
+      (sensor === 'acc' ? 'The accelerometer was not tuned: with α = 0 the white noise between 50 and 80 Hz is not filtered, so it often loses on error while it wins on delay.' : 'Gyroscope M1 is the ranked measure.');
+  };
+  draw();
+}
+
+/* ---------- limits ---------- */
+function limits(){
+  const E = R.counterexample;
+  if (E){ const S = E.series, n = S.true.length;
+    $('#ceNote').innerHTML = `Synthetic, kept as a test. True motion: a 60 Hz sine. One motor turns at 313.3 Hz; sampled at 1 kHz its 3rd harmonic (940 Hz) folds to exactly 60 Hz, so a notch is placed there. B1 keeps ${f(E.amp.B1, 2)} of the motion, RPM-Notch ${E.amp['RPM-Notch'].toExponential(0)}. The method cannot tell motion from a folded line at the same frequency.`;
+    lineChart('#chCe', '#ceKey', {x:[E.t0, E.t0 + (n - 1) / E.fs], y:[-1.3, 1.3], x0:E.t0, dx:1 / E.fs, h:250, xlab:'time (s)', ylab:'rate (a.u.)', xname:'t', xunit:'s', xd:3, vd:3,
+      aria:'Counterexample: 60 Hz motion kept by B1, removed by the notches',
+      series:[{y:S.true, color:C.true, label:'true motion (60 Hz)', width:1.6, dash:true}, {y:S.B1, color:C.B1, label:LABEL.B1, width:2}, {y:S['RPM-Notch'], color:C[TEAM], label:LABEL[TEAM], width:2.2}]});
+  } else $('#chCe').closest('.card').remove();
+  const items = [!E ? '<b>Staying under B1 is aimed at, not guaranteed</b> (see docs/algorithm.md section 7).' : `<b>Staying under B1 is aimed at, not guaranteed.</b> In the counterexample on the left, the strong 60 Hz motion also fools the internal vibration estimate (M3 ${f(E.m3['RPM-Notch'], 1).replace('-', '−')} dB against ${f(E.m3.B1, 1).replace('-', '−')} dB for B1), and RPM drop-outs make the notches ring even at α = 1. On every dataset we ran the gate passed.`];
+  const dh = row('RPM-Notch-degraded', 'hover'), bh = row('B1', 'hover');
+  if (dh && bh && dh.M1 > bh.M1) items.push(`<b>Degraded RPM can lose to B1</b> where there is no motion to win on: COMMON hover ${f(dh.M1, 4)} vs ${f(bh.M1, 4)} °/s.`);
+  items.push('<b>Vibration not tied to the motors</b> (broadband, frame resonance) needs the low-pass branch: the delay rises from 0.65 ms up to 2.4 ms on our data (2.9 ms at α = 1), close to the 3 ms gate.');
+  items.push('<b>Clipped samples are lost</b>: with the gyro range at ±500 °/s the error stays large for every filter.');
+  items.push('<b>Synthetic data from the same model the notches assume</b> (lines at k × motor speed). Some datasets repeat others for a method without RPM: heavy / heavy_sat (gyro), level L2 / medium, challenge rpm_telemetry / medium.');
+  $('#limitList').innerHTML = items.map(i => `<li>${i}</li>`).join('');
+  const T = R.runtime;
+  if (T){ $('#costKpis').innerHTML = [[`${T.flops.toLocaleString('en-US')}`, `flops per sample, gyro + accel (${T.mflops} Mflop/s at 2 kHz)`],
+      [`${Math.round(T.ring_bytes / 1000)} kB`, `memory, mostly the 0.25 s window (filter states ${(T.state_bytes / 1000).toFixed(1)} kB)`],
+      ['float32', T.f32_same_m1 ? `same M1 and M3 as float64 (largest difference ${T.f32_max_diff.gyro.toExponential(1)} °/s)` : 'differs from float64: see report']]
+      .map(([v, l]) => `<div class="kpi"><div class="v" style="font-size:24px">${v}</div><div class="l">${l}</div></div>`).join('');
+    $('#costNote').textContent = `${T.biquads} second-order sections per axis: 12 notches, the low-pass branch, the B1 reference and the band-passes of the decision. Python time is not microcontroller time; execution time on the real chip was not measured.`;
+  }
+}
+
+/* ---------- presentation mode: one section per screen ---------- */
+function presentation(){
+  const stops = () => [...document.querySelectorAll('header, main > section')].filter(e => e.offsetParent !== null);
+  const toggle = () => { document.body.classList.toggle('present'); $('#presentBtn').textContent = document.body.classList.contains('present') ? '■ Exit (P)' : '▶ Present (P)'; };
+  $('#presentBtn').onclick = toggle;
+  if (location.hash === '#present') toggle();
+  document.addEventListener('keydown', ev => {
+    if (ev.target.closest && ev.target.closest('input, textarea, select, iframe')) return;
+    if (ev.key === 'p' || ev.key === 'P'){ toggle(); return; }
+    if (!document.body.classList.contains('present')) return;
+    const dir = ['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(ev.key) ? 1 : ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(ev.key) ? -1 : 0;
+    if (!dir) return; ev.preventDefault();
+    const s = stops(), top = window.scrollY, view = window.innerHeight - 52, i = s.findIndex(e => e.offsetTop - 52 > top + 5);
+    const cur = i === -1 ? s.length - 1 : Math.max(0, i - 1), sec = s[cur];
+    // a section taller than the screen is read in screen-sized steps before moving on
+    if (dir > 0 && sec.offsetTop + sec.offsetHeight > top + window.innerHeight + 5 && (cur + 1 >= s.length || s[cur + 1].offsetTop - 52 > top + view * 0.9))
+      return window.scrollTo({top: Math.min(top + view * 0.85, s[cur + 1] ? s[cur + 1].offsetTop - 52 : 1e9), behavior:'smooth'});
+    if (dir < 0 && top > sec.offsetTop - 52 + 5) return window.scrollTo({top: Math.max(sec.offsetTop - 52, top - view * 0.85), behavior:'smooth'});
+    const next = s[Math.max(0, Math.min(s.length - 1, cur + dir))];
+    window.scrollTo({top: next.offsetTop - 52, behavior:'smooth'}); });
+}
+
+if (R){ header(); caveat(); params(); rankTable(); chartM1(); chartTrade(); example(); psdNote(); teamTable(); timelineChart(); ablation(); winMap(); limits(); }
+presentation();
 </script>
 </body>
 </html>
