@@ -15,7 +15,7 @@ from pathlib import Path
 from .algorithm.methods import METHODS
 from .algorithm.run import run
 from .evaluator.report import make_report
-from .evaluator.score import CSV_FIELDS, score
+from .evaluator.score import CSV_FIELDS, _input_case, score
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +45,13 @@ def main():
     if outside:
         ap.error(f"data folders must be inside {data_root}: {outside}")
 
+    # the scorer treats every input without meta.case as a COMMON dataset (interface §3); one outside data/baseline
+    # (e.g. another team's data unpacked under data/) would count as a missing COMMON dataset in the ranking row
+    stray = [p.relative_to(data_root).as_posix() for p in sorted(data_root.rglob("*_input.npz"))
+             if (data_root / "baseline") not in p.parents and not _input_case(p)]
+    if stray:
+        print(f"[run_all] warning: inputs without meta.case outside data/baseline count as COMMON for the ranking; "
+              f"move them out of data/: {', '.join(stray[:5])}{' ...' if len(stray) > 5 else ''}")
     scores, subs = {}, {}
     for key in a.methods:
         name = METHODS[key.lower()][0]
@@ -56,7 +63,10 @@ def main():
         csv_path = a.out / f"scores_{name}.csv"
         rows, errors = score(sub, data_root, csv_path)
         wanted = {str(f.relative_to(data_root)).replace("\\", "/") for f in folders}
-        keep = [r for r in rows if r["dataset"] == "BASELINE_AVERAGE" or
+        # the ranking row only when COMMON was filtered in this run: otherwise it would come from old outputs
+        # left in the submission folder by an earlier run
+        common_run = any(w in (".", "baseline") for w in wanted)
+        keep = [r for r in rows if (r["dataset"] == "BASELINE_AVERAGE" and common_run) or
                 any(r["dataset"] == w or r["dataset"].startswith(w + "/") or w == "." for w in wanted)]
         errors = [e for e in errors if any(e.startswith(w + "/") or e.startswith(w + ":") for w in wanted)]
         if len(keep) != len(rows):

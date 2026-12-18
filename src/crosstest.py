@@ -20,7 +20,7 @@ import tempfile
 import numpy as np
 
 from .algorithm.methods import METHODS
-from .algorithm.run import find_inputs, run
+from .algorithm.run import find_inputs, output_name, run
 from .evaluator.metrics import butterworth_b1, compute_m3
 from .evaluator.score import score
 
@@ -86,6 +86,16 @@ def cross_test(data: Path, methods: list[str], out_csv: Path) -> tuple[list[dict
 
     rows: list[dict] = []
     errors: list[str] = []
+    # Interface §3 names an output <name>.npz, or <case>/<name>.npz when meta.case is set. Two inputs with the same
+    # name and no distinguishing case (e.g. tune/circle and test/circle without meta.case) would share one output
+    # file and be scored against the same filter output. Refuse them by name instead of reporting a wrong score.
+    by_output: dict[str, list[Path]] = {}
+    for input_path in inputs:
+        try:
+            by_output.setdefault(output_name(input_path, _metadata(input_path)), []).append(input_path)
+        except Exception:
+            pass                        # unreadable input: reported per dataset below
+    clashes = {p: [q for q in group if q != p] for group in by_output.values() if len(group) > 1 for p in group}
     with tempfile.TemporaryDirectory(prefix="uav_imu_crosstest_") as temp:
         temp_root = Path(temp)
         for requested in method_keys:
@@ -96,6 +106,10 @@ def cross_test(data: Path, methods: list[str], out_csv: Path) -> tuple[list[dict
                 label = _label(input_path, data)
                 meta = {}
                 try:
+                    if input_path in clashes:
+                        others = ", ".join(_label(q, data) for q in clashes[input_path])
+                        raise ValueError(f"same output name as {others} (no meta.case to tell them apart); "
+                                         "run each folder separately")
                     meta = _metadata(input_path)
                     fs = float(meta["fs"])
                     note = ("no motor_speed in the data; method run without RPM"

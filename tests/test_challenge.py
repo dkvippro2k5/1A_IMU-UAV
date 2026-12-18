@@ -95,6 +95,20 @@ def _sha_of_saved(inp, truth, meta):
         return [hashlib.sha256(Path(d, f"x_{s}.npz").read_bytes()).hexdigest() for s in ("input", "truth")]
 
 
+# The committed MANIFEST files hash compressed .npz files. Their bytes depend on the zlib build (CPython on Windows
+# ships zlib-ng, Linux builds usually use the system zlib) and the float results on the numpy version, so the
+# byte comparison is only meaningful in the environment that wrote the manifests.
+MANIFEST_ENV = ("2.5", "1.3.1.zlib-ng")      # numpy major.minor, zlib.ZLIB_RUNTIME_VERSION
+
+
+def _manifest_env():
+    import zlib
+    return (".".join(np.__version__.split(".")[:2]), zlib.ZLIB_RUNTIME_VERSION)
+
+
+@pytest.mark.skipif(_manifest_env() != MANIFEST_ENV,
+                    reason=f"MANIFEST written with numpy/zlib {MANIFEST_ENV}; here {_manifest_env()}: "
+                           "compressed bytes may differ although the data are the same")
 def test_data_030_and_levels_are_regenerated_byte_for_byte():
     """Compares with the committed MANIFEST files (make_data rewrites MANIFEST, so checking a fresh run against
     its own manifest would prove nothing). Covers the file metadata, not only the signals."""

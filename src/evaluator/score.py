@@ -202,6 +202,12 @@ def score(submission: Path, data: Path, out_csv: Path) -> tuple[list[dict], list
                      "M0": "", "M0_x": "", "M0_y": "", "M0_z": "", "M1": "", "M2_ms": "", "M3_db": "",
                      "eligible": "not scored", "error": message})
 
+    # A submission folder holds one method of one team; mixed outputs would be averaged and ranked together.
+    who = sorted({(r["team"], r["method"]) for r in rows if r["sensor"]})
+    if len(who) > 1:
+        errors.append(f"submission mixes outputs of several teams/methods: {who}")
+        baseline_failure = True
+
     # The plan ranks a method only if it passes every shared baseline dataset.
     if baseline_files:
         ranked = (not baseline_failure and len(gyro_baseline) == len(baseline_files) and
@@ -215,6 +221,7 @@ def score(submission: Path, data: Path, out_csv: Path) -> tuple[list[dict], list
                      "M2_ms": "", "M3_db": "",
                      "eligible": "yes" if ranked else "no" if scored_baseline else "not scored",
                      "error": "all baseline datasets" if ranked else
+                     "submission mixes teams/methods" if len(who) > 1 else
                      "failed at least one baseline dataset" if scored_baseline else "baseline dataset missing or invalid"})
 
     out_csv.parent.mkdir(parents=True, exist_ok=True)

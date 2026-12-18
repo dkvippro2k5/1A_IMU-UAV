@@ -67,3 +67,19 @@ def test_crosstest_marks_b0_fail_with_m3_reason(tmp_path, monkeypatch):
     assert errors == []
     assert rows[0]["result"] == "FAIL"
     assert "M3 is" in rows[0]["reason"] and "above B1" in rows[0]["reason"]
+
+
+def test_inputs_that_would_share_an_output_file_are_refused_not_mixed(tmp_path):
+    """tune/circle and test/circle without meta.case map to the same <name>.npz: report both, score neither."""
+    data = tmp_path / "other_team"
+    _write_dataset(data / "tune", name="circle")
+    _write_dataset(data / "test", name="circle")
+    _write_dataset(data / "test", name="line")
+
+    rows, errors = cross_test(data, ["b1"], tmp_path / "report.csv")
+
+    by = {r["dataset"]: r for r in rows}
+    assert by["test/line"]["result"] == "PASS"
+    for label, other in (("tune/circle", "test/circle"), ("test/circle", "tune/circle")):
+        assert by[label]["result"] == "ERROR"
+        assert other in by[label]["error"] and "same output name" in by[label]["error"]

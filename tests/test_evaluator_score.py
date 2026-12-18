@@ -117,3 +117,15 @@ def test_zero_rotation_dataset_has_na_m2_and_b1_passes_the_gate(tmp_path):
     run("b0", [data], tmp_path / "sub0", verbose=False)
     rows0, _ = score(tmp_path / "sub0", data, tmp_path / "s0.csv")
     assert next(r for r in rows0 if r["dataset"] == "BASELINE_AVERAGE")["eligible"] == "no"
+
+
+def test_a_submission_mixing_methods_is_not_ranked(tmp_path):
+    data, sub = tmp_path / "data", tmp_path / "sub"
+    _write_pair(data / "baseline", "line", 6000, 2000.0)
+    _write_pair(data / "baseline", "circle", 6000, 2000.0)
+    run("b1", [data / "baseline" / "line"], sub, verbose=False)
+    run("b0", [data / "baseline" / "circle"], sub, verbose=False)
+    rows, errors = score(sub, data, tmp_path / "scores.csv")
+    assert any("mixes" in e for e in errors)
+    avg = next(r for r in rows if r["dataset"] == "BASELINE_AVERAGE")
+    assert avg["eligible"] != "yes" and "mixes" in avg["error"]
