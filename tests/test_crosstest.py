@@ -41,7 +41,7 @@ def test_crosstest_runs_1khz_common_data_without_motor_speed(tmp_path):
 
 
 def test_rpm_method_falls_back_to_b1_if_motor_speed_missing(tmp_path, monkeypatch):
-    from src.algorithm import baseline
+    from src.algorithm import methods
     from src import crosstest
 
     def needs_rpm(inp):
@@ -49,7 +49,7 @@ def test_rpm_method_falls_back_to_b1_if_motor_speed_missing(tmp_path, monkeypatc
         assert "motor_speed" in inp
         return run_b1(inp)
 
-    monkeypatch.setitem(baseline.METHODS, "rpm_test", ("RPM-Test", True, needs_rpm))
+    monkeypatch.setitem(methods.METHODS, "rpm_test", ("RPM-Test", True, needs_rpm))
     data = tmp_path / "other_team"
     _write_dataset(data, motor_speed=False)
 
@@ -63,10 +63,10 @@ def test_rpm_method_falls_back_to_b1_if_motor_speed_missing(tmp_path, monkeypatc
 
 
 def test_crosstest_marks_b0_fail_with_m3_reason(tmp_path, monkeypatch):
-    from src.algorithm import baseline
+    from src.algorithm import methods
     from src import crosstest
 
-    monkeypatch.setitem(baseline.METHODS, "raw_test", ("Raw-Test", False, run_b0))
+    monkeypatch.setitem(methods.METHODS, "raw_test", ("Raw-Test", False, run_b0))
     data = tmp_path / "other_team"
     _write_dataset(data)
 

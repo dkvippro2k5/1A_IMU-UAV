@@ -19,7 +19,7 @@ import tempfile
 
 import numpy as np
 
-from .algorithm.baseline import METHODS
+from .algorithm.methods import METHODS
 from .algorithm.run import find_inputs, run
 from .evaluator.metrics import butterworth_b1, compute_m3
 from .evaluator.score import score
