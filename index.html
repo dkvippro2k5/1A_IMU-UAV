@@ -349,21 +349,29 @@ body.present #reproduce,body.present #explore{display:none}
 <!-- ============================================================ CROSS-TEST -->
 <section id="crosstest">
   <h2>Cross-test</h2>
-  <h3>Our algorithm on other teams' data, and their algorithms on ours</h3>
+  <h3>Our code, frozen at v1.0-final, run unchanged on two other teams' datasets</h3>
+  <div class="kpis" id="ctKpis"></div>
   <div class="grid2">
+    <div class="card">
+      <h4>Every flight against B1</h4>
+      <div class="key" id="ctKey"></div>
+      <div class="chart" id="chCt"></div>
+      <p class="note" id="ctNote"></p>
+    </div>
     <div class="card">
       <h4>Protocol</h4>
       <ol class="tight">
-        <li>Exchange data in the COMMON format after the final version (18/12).</li>
-        <li>Run the algorithm <b>unchanged</b> on every dataset received.</li>
-        <li>Score with the shared scorer; report per dataset <b>pass / fail</b> of the gate, the <b>cause</b> of a failure and the <b>proposed fix</b>.</li>
+        <li>The algorithm was frozen at tag <code>v1.0-final</code> (18/12), before any other team's data arrived.</li>
+        <li>It was run <b>unchanged</b> on every dataset received: <code>python -m src.crosstest --data &lt;folder&gt; --methods b1 rpm_notch</code>.</li>
+        <li>Each flight is scored with our evaluator and the gyro gate (M2 ≤ 3 ms, M3 no worse than B1 on the same flight).</li>
       </ol>
-      <p class="note">Expected weak points: vibration that is not at the motor harmonics makes α rise towards 1, and the delay towards 0.65 + 2.25 ≈ 2.9 ms, close to the 3 ms gate; late or coarse RPM telemetry also adds delay (our challenge data, RPM 10 ms late at 100 Hz: about 2.2 ms); RPM dropouts and strong motion near a folded harmonic can break the gate (known limits above).</p>
+      <div id="ctSets"></div>
+      <p class="note">Full report: <code>reports/crosstest.md</code>; scores: <code>reports/crosstest/</code>. The other teams' data is not in this repository.</p>
     </div>
-    <div class="card">
-      <h4>Results</h4>
-      <p class="note">Filled in after the data exchange (19–22/12), in <code>reports/crosstest.md</code>. The command is ready: <code>python -m src.crosstest --data &lt;folder&gt; --methods b1 rpm_notch</code> writes one row per dataset with pass / fail and the reason.</p>
-    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h4>Per flight (gyroscope)</h4>
+    <div style="overflow-x:auto"><table id="ctTable"></table></div>
   </div>
 </section>
 
@@ -436,7 +444,8 @@ function frame(host, o){
   const g = el('g', {'font-size':11.5, 'font-family':'system-ui,Segoe UI,sans-serif', fill:'#4A5A70'}, svg);
   const yt = ticks(o.y[0], o.y[1], o.yn || 5);
   for (const v of yt.vals){ el('line', {x1:m.l, x2:W-m.r, y1:Y(v), y2:Y(v), stroke:'#E8EDF3'}, g); el('text', {x:m.l-7, y:Y(v)+4, 'text-anchor':'end'}, g).textContent = tfmt(v, yt.step); }
-  if (o.xcats){ o.xcats.forEach((c, i) => { el('text', {x:X(i + .5), y:H-m.b+17, 'text-anchor':'middle'}, g).textContent = c; }); }
+  if (o.xticks){ for (const [v, l] of o.xticks) el('text', {x:X(v), y:H-m.b+17, 'text-anchor':'middle'}, g).textContent = l; }
+  else if (o.xcats){ o.xcats.forEach((c, i) => { el('text', {x:X(i + .5), y:H-m.b+17, 'text-anchor':'middle'}, g).textContent = c; }); }
   else { const xt = ticks(o.x[0], o.x[1], o.xn || 6); for (const v of xt.vals) el('text', {x:X(v), y:H-m.b+17, 'text-anchor':'middle'}, g).textContent = tfmt(v, xt.step); }
   el('line', {x1:m.l, x2:W-m.r, y1:H-m.b, y2:H-m.b, stroke:'#9AA7B8'}, g);
   if (o.xlab) el('text', {x:(m.l + W - m.r)/2, y:H-6, 'text-anchor':'middle', fill:'#13233A'}, g).textContent = o.xlab;
@@ -708,6 +717,36 @@ function winMap(){
   draw();
 }
 
+/* ---------- cross-test on other teams' data ---------- */
+function crosstest(){
+  const S = R.crosstest; if (!S || !S.length){ $('#crosstest').remove(); document.querySelector('nav a[href="#crosstest"]').remove(); return; }
+  const all = S.flatMap((s, k) => s.flights.map(fl => ({...fl, set:s, k, d: 100 * (fl.M1 / fl.B1 - 1)})));
+  const n = all.length, pass = all.filter(p => p.pass).length, wins = all.filter(p => p.d < 0).length;
+  const m2 = all.map(p => p.M2).filter(v => v != null), m3 = all.map(p => p.M3), b1m3 = all.map(p => p.B1_M3);
+  const lose = all.filter(p => p.d >= 0), maxLoseRot = Math.max(...lose.map(p => p.rot));
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  $('#ctKpis').innerHTML = [[`${pass}/${n}`, `flights pass the gate (${S.length} datasets)`], [`${wins}/${n}`, 'flights with M1 below B1'],
+    [`${f(Math.min(...m2), 2)}–${f(Math.max(...m2), 2)} ms`, 'delay M2 (B1 about 2.2 ms)'], [`${f(Math.max(...m3), 0)} to ${f(Math.min(...m3), 0)} dB`.replace(/-/g, '−'), `vibration M3 (B1 about ${f(mean(b1m3), 0).replace('-', '−')} dB)`]]
+    .map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  key('#ctKey', [[C['RPM-Notch'], 'better than B1 (filled)'], [C.B1, 'worse than B1 (open)']]);
+  $('#ctKey').insertAdjacentHTML('beforeend', S.map((s, k) => `<span>${k ? '■' : '●'} ${s.name} (${s.provider}, ${s.flights.length} flights)</span>`).join(''));
+  const lx = r => Math.log10(1 + r), ymin = Math.min(-65, ...all.map(p => p.d)) - 3, ymax = Math.max(10, ...all.map(p => p.d)) + 3;
+  const fr = frame($('#chCt'), {x:[-0.1, lx(130)], y:[ymin, ymax], xticks:[0, 1, 3, 10, 30, 100].map(r => [lx(r), String(r)]), xlab:'rotation of the true motion, RMS (°/s, log scale)', ylab:'gyro M1 vs B1 (%)', h:320, aria:'Gyro M1 change versus B1 for each cross-test flight, against how much the flight rotates'});
+  el('line', {x1:fr.m.l, x2:fr.W - fr.m.r, y1:fr.Y(0), y2:fr.Y(0), stroke:C.B1, 'stroke-width':2}, fr.svg);
+  el('text', {x:fr.W - fr.m.r - 4, y:fr.Y(0) - 6, 'text-anchor':'end', 'font-size':12, 'font-weight':600, fill:C.B1}, fr.svg).textContent = 'B1';
+  const hits = [];
+  for (const p of all){ const cx = fr.X(lx(p.rot)), cy = fr.Y(p.d), win = p.d < 0;
+    const st = win ? {fill:C['RPM-Notch'], stroke:'#fff', 'stroke-width':1.5} : {fill:'#fff', stroke:C.B1, 'stroke-width':2.2};
+    if (p.k) el('rect', {x:cx - 5.5, y:cy - 5.5, width:11, height:11, rx:2, ...st}, fr.svg); else el('circle', {cx, cy, r:6, ...st}, fr.svg);
+    hits.push({x:cx, y:cy, html:`<b>${p.set.name}: ${p.dataset}</b><br>rotation ${f(p.rot, 1)} °/s RMS<br>M1 ${f(p.M1, 3)} vs B1 ${f(p.B1, 3)} °/s (${p.d < 0 ? '−' : '+'}${f(Math.abs(p.d), 1)} %)<br>M2 ${p.M2 == null ? 'n/a' : f(p.M2, 2) + ' ms'} · M3 ${f(p.M3, 1).replace('-', '−')} dB · gate ${p.pass ? 'pass' : 'fail'}`}); }
+  hover($('#chCt'), fr, (mx, my) => { let b = null, bd = 220; for (const h of hits){ const d = (h.x - mx)**2 + (h.y - my)**2; if (d < bd){ bd = d; b = h; } } return b; });
+  $('#ctNote').innerHTML = `Every flight that loses to B1 (+${f(Math.min(...lose.map(p => p.d)), 1)} to +${f(Math.max(...lose.map(p => p.d)), 1)} %) rotates at most ${f(maxLoseRot, 0)} °/s: with little rotation B1's delay costs almost nothing in M1. Above 20 °/s every flight wins. On the ring-down data, part of the vibration (68–86 Hz decaying bursts) is not at a motor harmonic, so the notches leave it: the limit stated above.`;
+  $('#ctSets').innerHTML = S.map(s => { const fl = s.flights, w = fl.filter(p => p.M1 < p.B1).length;
+    return `<p class="note"><b>${s.name}</b> (${s.provider}): ${fl.length} flights, gate ${fl.filter(p => p.pass).length}/${fl.length}, M1 below B1 on ${w}/${fl.length}; mean M1 ${f(mean(fl.map(p => p.M1)), 3)} vs B1 ${f(mean(fl.map(p => p.B1)), 3)} °/s.</p>`; }).join('');
+  $('#ctTable').innerHTML = '<tr><th>Dataset</th><th>Flight</th><th class="n">rotation (°/s)</th><th class="n">M1 B1</th><th class="n">M1 team</th><th class="n">vs B1</th><th class="n">M2 team (ms)</th><th class="n">M3 team (dB)</th><th>gate</th></tr>' +
+    all.map(p => `<tr><td>${p.set.name}</td><td>${p.dataset}</td><td class="n">${f(p.rot, 1)}</td><td class="n">${f(p.B1, 3)}</td><td class="n">${f(p.M1, 3)}</td><td class="n ${p.d < 0 ? 'yes' : 'no'}">${p.d < 0 ? '−' : '+'}${f(Math.abs(p.d), 1)} %</td><td class="n">${p.M2 == null ? 'n/a' : f(p.M2, 2)}</td><td class="n">${f(p.M3, 1).replace('-', '−')}</td><td class="${p.pass ? 'yes' : 'no'}">${p.pass ? '✓ pass' : '✗ fail'}</td></tr>`).join('');
+}
+
 /* ---------- limits ---------- */
 function limits(){
   const E = R.counterexample;
@@ -755,7 +794,7 @@ function presentation(){
     window.scrollTo({top: next.offsetTop - 52, behavior:'smooth'}); });
 }
 
-if (R){ header(); caveat(); params(); rankTable(); chartM1(); chartTrade(); example(); psdNote(); teamTable(); timelineChart(); ablation(); winMap(); limits(); }
+if (R){ header(); caveat(); params(); rankTable(); chartM1(); chartTrade(); example(); psdNote(); teamTable(); timelineChart(); ablation(); winMap(); limits(); crosstest(); }
 presentation();
 </script>
 </body>
