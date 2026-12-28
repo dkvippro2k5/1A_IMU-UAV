@@ -77,3 +77,16 @@ The team data use **the same format as the shared baseline**, so every team's al
 - Do not commit data: `data/clean`, `data/baseline/*.npz`, the case folders in `data/advanced`. The team data contain no recorded flights; NeuroBEM and INSANE are references only (NeuroBEM states no dataset licence; cite the original papers).
 - Do not commit passwords, tokens, personal data or environment files.
 - The logs in `logs/` record what was tried and what was decided; commits do not replace them.
+
+## Giấy phép
+
+- Mã nguồn: giấy phép MIT, xem file [LICENSE](LICENSE).
+- Báo cáo, poster, slide, hình vẽ do nhóm làm: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.vi).
+- Thư viện, dữ liệu và hình ảnh của bên thứ ba giữ giấy phép gốc.
+- Dữ liệu NeuroBEM và INSANE chỉ dùng để tham khảo, không thuộc phạm vi giấy phép này; khi dùng cần trích dẫn tác giả gốc.
+- Trang `artifacts/insane_viewer/` đọc dữ liệu INSANE (University of Klagenfurt, Control of Networked Systems; giấy phép BSD-2 có điều kiện, dùng cho học thuật phải trích dẫn tác giả). Repo không chứa dữ liệu gốc của INSANE hay NeuroBEM.
+- `docs/proposals/common-v1.1/common-v1.1.patch` có trích các đoạn mã của repo [UAV-IMU-COMMON](https://github.com/tktran05/UAV-IMU-COMMON) (repo này chưa công bố giấy phép); các đoạn đó thuộc tác giả gốc, không thuộc phạm vi giấy phép MIT ở đây.
+
+Tác giả: Dương Văn Kiên, Trần Trung Kiên, Nguyễn Tiến Đạt, Charles Husson.
+
+Đồ án môn Xử lý tín hiệu số, năm 2026. Đồ án làm cho mục đích học tập; kết quả dựa trên dữ liệu mô phỏng và chưa được kiểm chứng trên thiết bị thực tế.
