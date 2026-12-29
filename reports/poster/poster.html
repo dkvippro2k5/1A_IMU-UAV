@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Poster A3 · UAV IMU Vibration Suppression · Team-01</title>
-<!-- A3 landscape, three panels = the three board panels of the chalk version (5 minutes):
-     1 problem + scoring, 2 method, 3 results. Kept short so it reads from 1-2 m and can be drawn on a board:
-     no text below 5.5 mm, one picture per idea. Details are on the website and in docs/algorithm.md.
+<!-- A3 landscape. Six steps in the order the project was developed; two steps per column = one board panel.
+     Every step: one question, one sketch or number, the core formula (blue frame = write it on the board),
+     and a finding that leads to the next step. No text below 5.5 mm. Sources: docs/data-generator.md,
+     docs/algorithm.md (step 4-5 table: 20 tune datasets, section 5), reports/rpm_notch_baselines.md, reports/crosstest.md.
      COMMON numbers come from web/data/results.js (python web/build_web.py); the values written in the page are the fallback.
      PDF: msedge --headless=new --print-to-pdf=reports/poster/poster.pdf --no-pdf-header-footer reports/poster/poster.html -->
 <style>
@@ -13,141 +14,165 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;overflow:hidden}
 body{position:relative;width:420mm;height:297mm;font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#13233A;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.top{height:41mm;padding:7mm 12mm 0;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.4mm solid #0B4A8F}
-.top h1{margin:0;font-size:18mm;line-height:1;color:#0B4A8F;letter-spacing:-.3mm}
-.top .sub{font-size:6.5mm;color:#13233A;margin-top:3mm}
-.top .who{text-align:right;font-size:5.2mm;color:#4A5A70;line-height:1.35}
-.top .who b{color:#13233A;font-size:6.5mm}
-.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8mm;padding:5mm 12mm 0;height:233mm}
-.col{display:flex;flex-direction:column;gap:4mm}
-.num{display:inline-flex;align-items:center;justify-content:center;width:13mm;height:13mm;border-radius:50%;background:#0B4A8F;color:#fff;font-weight:700;font-size:7.5mm;margin-right:3.5mm}
-h2{margin:0;font-size:10mm;display:flex;align-items:center}
-.box{border:.6mm solid #DCE3EC;border-radius:4mm;padding:3mm 5mm}
-.lead{font-size:6.8mm;line-height:1.25;font-weight:600}
-.txt{font-size:5.6mm;line-height:1.35}
+.top{height:31mm;padding:5mm 11mm 0;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.4mm solid #0B4A8F}
+.top h1{margin:0;font-size:13.5mm;line-height:1;color:#0B4A8F;letter-spacing:-.2mm}
+.top .sub{font-size:5.8mm;margin-top:1.6mm}
+.top .who{text-align:right;font-size:5.5mm;color:#4A5A70;line-height:1.35}
+.top .who b{color:#13233A}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7mm;padding:4mm 11mm 0;height:255mm}
+.col{display:flex;flex-direction:column;gap:4mm;min-height:0}
+.step{border:.6mm solid #DCE3EC;border-radius:4mm;padding:3mm 4.5mm 0;display:flex;flex-direction:column;justify-content:space-between;gap:1.6mm;overflow:hidden}
+.step>*{flex:none}
+.grow{flex:1}
+.num{flex:none;display:inline-flex;align-items:center;justify-content:center;width:11.5mm;height:11.5mm;border-radius:50%;background:#0B4A8F;color:#fff;font-weight:700;font-size:7mm;margin-right:3mm}
+h2{margin:0;font-size:8mm;line-height:1.05;display:flex;align-items:center}
+h2 small{display:block;font-size:5.6mm;font-weight:400;color:#4A5A70;margin-top:.8mm}
+.txt{font-size:5.6mm;line-height:1.3}
 .mute{color:#4A5A70}
-.eq{font:6.3mm/1.3 "Cambria Math",Georgia,serif;text-align:center}
-.kpi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm}
-.kpi div{background:#EAF2FC;border-radius:3mm;padding:3.5mm 1mm;text-align:center}
-.kpi b{display:block;font-size:11mm;white-space:nowrap;color:#0B4A8F;line-height:1.05}
-.kpi span{display:block;font-size:5.5mm;color:#4A5A70;margin-top:1mm}
-.kpi i{display:block;font-style:normal;font-size:5.6mm;font-weight:600;color:#13233A}
-.metric{display:grid;grid-template-columns:15mm 1fr;row-gap:1.2mm;align-items:baseline;font-size:6mm}
-.metric b{color:#0B4A8F;font-size:6.8mm}
-.big2{font-size:12mm;font-weight:700;color:#0B4A8F;line-height:1}
-ul{margin:1mm 0 0;padding-left:7mm;font-size:5.6mm;line-height:1.4}
+.or{color:#C9500F;font-weight:700}.bl{color:#1D6CC7;font-weight:700}.gr{color:#1E6B2C;font-weight:700}.rd{color:#B3261E;font-weight:700}
+.eq{border:.7mm solid #7FAEE6;background:#F4F8FE;border-radius:3mm;padding:1.6mm 1mm;font-size:6.6mm}
+math{font-family:"Cambria Math","STIX Two Math",math}
+mtext.or{fill:#C9500F}
+.find{margin:0 -4.5mm;padding:2mm 4.5mm;background:#0B4A8F;color:#fff;font-size:5.9mm;line-height:1.22;font-weight:600}
 svg{width:100%;height:auto;display:block}
-.foot{position:absolute;bottom:4mm;left:12mm;right:12mm;font-size:5mm;color:#4A5A70;display:flex;justify-content:space-between}
+svg text{font-family:system-ui,"Segoe UI",sans-serif}
+table{border-collapse:collapse;width:100%;font-size:5.6mm}
+td,th{padding:.45mm 1mm;text-align:right;border-bottom:.3mm solid #DCE3EC;font-weight:400}
+th{color:#4A5A70}td:first-child,th:first-child{text-align:left}
+tr.win td{background:#E6F4E9;font-weight:700}
+.met{display:grid;grid-template-columns:12mm 1fr;row-gap:.5mm;font-size:5.6mm;line-height:1.25}
+.met b{color:#0B4A8F}
+.kpi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.5mm}
+.kpi div{background:#EAF2FC;border-radius:3mm;padding:1.8mm 1mm;text-align:center}
+.kpi b{display:block;font-size:9.5mm;white-space:nowrap;color:#0B4A8F;line-height:1.05}
+.kpi span,.kpi i{display:block;font-style:normal;font-size:5.5mm;line-height:1.15;white-space:nowrap}
+.kpi span{color:#4A5A70}
+.foot{position:absolute;bottom:2.2mm;left:11mm;right:11mm;font-size:5.5mm;line-height:1;color:#4A5A70;display:flex;justify-content:space-between}
 </style>
 </head>
 <body>
 <div class="top">
   <div><h1>UAV IMU Vibration Suppression</h1>
-    <div class="sub">Remove motor vibration from the gyroscope, with less delay than a low-pass filter.</div></div>
+    <div class="sub">Remove motor vibration from the gyroscope in real time, with less delay than a low-pass filter.</div></div>
   <div class="who"><b>Team-01 · IMU UAV</b> · supervisor Vũ Nghĩa Bắc<br>Dương Văn Kiên · Trần Trung Kiên<br>Charles Husson · Nguyễn Tiến Đạt</div>
 </div>
 
 <div class="cols">
-  <!-- ================= PANEL 1: problem + scoring ================= -->
+  <!-- ================= PANEL A ================= -->
   <div class="col">
-    <h2><span class="num">1</span>Problem</h2>
-    <div class="box"><div class="eq">measured = true + vibration + noise</div>
-      <svg viewBox="0 20 400 195" style="width:88%;margin:0 auto" aria-label="Spectrum sketch: true motion below 10 Hz, vibration lines at f, 2f, 3f of the motors">
-        <g font-family="system-ui,Segoe UI,sans-serif" font-size="20" fill="#4A5A70">
-          <line x1="20" y1="185" x2="392" y2="185" stroke="#13233A" stroke-width="2.5"/><line x1="20" y1="185" x2="20" y2="20" stroke="#13233A" stroke-width="2.5"/>
-          <text x="392" y="210" text-anchor="end">frequency</text>
-          <path d="M22,40 C32,40 40,150 58,172 L392,172" fill="none" stroke="#13233A" stroke-width="4"/>
-          <text x="64" y="110" fill="#13233A" font-weight="700">true motion</text><text x="64" y="134" fill="#13233A">below 10 Hz</text>
-          <g stroke="#E0601C" stroke-width="7" stroke-linecap="round"><line x1="215" y1="172" x2="215" y2="55"/><line x1="295" y1="172" x2="295" y2="95"/><line x1="370" y1="172" x2="370" y2="80"/></g>
-          <g fill="#E0601C" font-weight="700" text-anchor="middle"><text x="215" y="42">f</text><text x="295" y="82">2f</text><text x="370" y="67">3f</text></g>
+    <section class="step">
+      <h2><span class="num">1</span><span>Problem<small>What spoils the gyroscope?</small></span></h2>
+      <div class="eq"><math display="block"><mrow><mtext>measured</mtext><mo stretchy="false">=</mo><mtext>true</mtext><mo stretchy="false">+</mo><mtext class="or">vibration</mtext><mo stretchy="false">+</mo><mtext>noise</mtext></mrow></math></div>
+      <svg viewBox="0 0 400 138" aria-label="Spectrum sketch: true motion below 10 Hz, vibration lines at f, 2f, 3f of the motors">
+        <g font-size="19" fill="#4A5A70">
+          <line x1="12" y1="114" x2="392" y2="114" stroke="#13233A" stroke-width="2.5"/><line x1="12" y1="114" x2="12" y2="4" stroke="#13233A" stroke-width="2.5"/>
+          <text x="392" y="133" text-anchor="end">frequency</text>
+          <path d="M14,10 C26,10 34,82 52,102 L392,102" fill="none" stroke="#13233A" stroke-width="4"/>
+          <text x="48" y="42" fill="#13233A" font-weight="700">true motion</text><text x="48" y="64" fill="#13233A">below ≈10 Hz</text>
+          <g stroke="#E0601C" stroke-width="7" stroke-linecap="round"><line x1="215" y1="102" x2="215" y2="28"/><line x1="295" y1="102" x2="295" y2="56"/><line x1="370" y1="102" x2="370" y2="46"/></g>
+          <g fill="#C9500F" font-weight="700" text-anchor="middle"><text x="215" y="19">f</text><text x="295" y="47">2f</text><text x="370" y="37">3f</text></g>
         </g>
       </svg>
-      <div class="txt"><b style="color:#E0601C">f</b> = motor speed (100–400 Hz), known.<br>Filter must be <b>causal</b> and <b>fast</b>.</div>
-    </div>
-    <div class="box"><div class="lead" style="margin-bottom:2.5mm">How we score</div>
-      <div class="metric"><b>M1</b><span>error on the true motion</span><b>M2</b><span>delay, must be ≤ 3 ms</span><b>M3</b><span>vibration left, must be ≤ B1</span></div>
-      <div class="txt" style="margin-top:2mm">Pass M2 and M3 → <b>rank by M1</b>.<br><span class="mute">B1 = low-pass 100 Hz, the bar to beat.</span></div>
-    </div>
-    <div class="box"><div class="lead" style="margin-bottom:1.5mm">Data</div>
-      <div class="txt"><b>COMMON</b>: 4 shared flights (ranking).<br><b>Ours</b>: synthetic flights, harder cases.</div>
-    </div>
-  </div>
+      <div class="find">Vibration sits at multiples of the motor speed f, and f is measured.</div>
+    </section>
 
-  <!-- ================= PANEL 2: method ================= -->
-  <div class="col">
-    <h2><span class="num">2</span>Method: RPM-Notch</h2>
-    <div class="box"><div class="lead">Cut <span style="color:#257DE0">only the motor lines</span>, not everything above 100 Hz.</div>
-      <svg viewBox="0 0 400 205" style="width:92%;margin:2mm auto 0" aria-label="Gain sketch: low-pass falls from 100 Hz; notches are narrow dips at f, 2f, 3f">
-        <g font-family="system-ui,Segoe UI,sans-serif" font-size="20" fill="#4A5A70">
-          <line x1="20" y1="180" x2="392" y2="180" stroke="#13233A" stroke-width="2.5"/><line x1="20" y1="180" x2="20" y2="25" stroke="#13233A" stroke-width="2.5"/>
-          <text x="392" y="203" text-anchor="end">frequency</text>
-          <path d="M20,50 L90,50 C115,52 135,100 195,148 C245,172 330,176 392,178" fill="none" stroke="#E0601C" stroke-width="4.5"/>
-          <path d="M20,50 L200,50 Q215,175 230,50 L280,50 Q295,175 310,50 L355,50 Q370,175 385,50 L392,50" fill="none" stroke="#257DE0" stroke-width="4.5"/>
-          <text x="200" y="28" fill="#257DE0" font-weight="700" text-anchor="middle">notches at f, 2f, 3f</text>
-          <text x="30" y="130" fill="#E0601C" font-weight="700">low-pass B1</text>
-        </g>
-      </svg>
-    </div>
-    <div class="box">
-      <svg viewBox="0 0 400 150" aria-label="Flow: gyro through 12 notches set by the motor speed, then a low-pass added with weight alpha only when needed">
+    <section class="step grow">
+      <h2><span class="num">2</span><span>Data generator<small>No drone: how do we know the truth?</small></span></h2>
+      <svg viewBox="0 0 400 124" aria-label="Flow: flight path gives true motion and motor speed; motor speed gives vibration; both go through the sensor model to the measured signal">
         <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4A5A70"/></marker></defs>
-        <g font-family="system-ui,Segoe UI,sans-serif" font-size="20" fill="#13233A" text-anchor="middle">
-          <text x="125" y="24" fill="#4A5A70">motor speed</text>
-          <text x="22" y="105">gyro</text>
-          <rect x="60" y="66" width="130" height="64" rx="8" fill="#E7F0FC" stroke="#7FAEE6" stroke-width="2"/><text x="125" y="96" font-weight="700">12 notches</text><text x="125" y="120" font-size="17" fill="#4A5A70">every 2 ms</text>
-          <rect x="222" y="66" width="130" height="64" rx="8" fill="#FCEBDD" stroke="#E0A27C" stroke-width="2"/><text x="287" y="96" font-weight="700">+ α·low-pass</text><text x="287" y="120" font-size="17" fill="#4A5A70">if needed</text>
-          <text x="380" y="105" font-weight="700">out</text>
+        <g font-size="18.5" fill="#13233A" text-anchor="middle">
+          <rect x="2" y="36" width="82" height="52" rx="8" fill="#EEF2F7" stroke="#A9B6C6" stroke-width="2"/><text x="43" y="58" font-weight="700">flight</text><text x="43" y="79" font-weight="700">path</text>
+          <rect x="116" y="4" width="148" height="46" rx="8" fill="#E6F4E9" stroke="#7DB98A" stroke-width="2"/><text x="190" y="33" font-weight="700">true motion</text>
+          <rect x="116" y="74" width="148" height="46" rx="8" fill="#FCEBDD" stroke="#E0A27C" stroke-width="2"/><text x="190" y="94" font-weight="700">motor speed Ω</text><text x="190" y="114">→ vibration</text>
+          <rect x="300" y="36" width="98" height="52" rx="8" fill="#E7F0FC" stroke="#7FAEE6" stroke-width="2"/><text x="349" y="58" font-weight="700">sensor</text><text x="349" y="79">BMI270</text>
         </g>
-        <g stroke="#4A5A70" stroke-width="2.5" fill="none" marker-end="url(#a)"><path d="M125,32V62"/><path d="M44,98H56"/><path d="M190,98H218"/><path d="M352,98H362"/></g>
+        <g stroke="#4A5A70" stroke-width="2.5" fill="none" marker-end="url(#a)"><path d="M84,52L112,32"/><path d="M84,72L112,94"/><path d="M264,30L296,50"/><path d="M264,96L296,74"/></g>
       </svg>
-      <div class="txt">α = 0 on COMMON; it grows only when broadband vibration is left.</div>
-    </div>
-    <div class="box"><div class="lead">Why it is fast: delay</div>
-      <svg viewBox="0 0 400 150" style="width:92%;margin:0 auto" aria-label="Delay: B1 2.25 ms, 12 notches 0.52 ms, gate 3 ms">
-        <g font-family="system-ui,Segoe UI,sans-serif" font-size="20" fill="#13233A">
-          <line x1="128" y1="10" x2="128" y2="122" stroke="#13233A" stroke-width="2"/>
-          <text x="0" y="45" font-weight="700" fill="#E0601C">B1</text><rect x="128" y="22" width="146" height="32" rx="4" fill="#E0601C"/><text x="266" y="45" fill="#fff" font-weight="700" text-anchor="end">2.25 ms</text>
-          <text x="0" y="97" font-weight="700" fill="#257DE0">notches</text><rect x="128" y="74" width="34" height="32" rx="4" fill="#257DE0"/><text x="170" y="97" font-weight="700">0.52 ms</text>
-          <line x1="323" y1="10" x2="323" y2="122" stroke="#2E7D3A" stroke-width="3" stroke-dasharray="7,5"/><text x="323" y="146" text-anchor="middle" fill="#2E7D3A" font-weight="700">limit 3 ms</text>
-        </g>
-      </svg>
-    </div>
+      <div class="eq"><math display="block"><mrow><msub><mi>Ω</mi><mrow><mi>m</mi></mrow></msub><mo stretchy="false">=</mo><msqrt><mrow><msub><mi>F</mi><mrow><mi>m</mi></mrow></msub><mo>/</mo><msub><mi>c</mi><mrow><mi>m</mi></mrow></msub></mrow></msqrt><mspace width="1.2em"/><msub><mi>θ</mi><mrow><mi>m</mi></mrow></msub><mo stretchy="false">=</mo><mo>∫</mo><msub><mi>Ω</mi><mrow><mi>m</mi></mrow></msub><mspace width=".15em"/><mi>d</mi><mi>t</mi></mrow></math><div style="height:1mm"></div><math display="block"><mrow><mi>v</mi><mo stretchy="false">=</mo><munderover><mo>∑</mo><mrow><mi>m</mi><mo stretchy="false">=</mo><mn>1</mn></mrow><mrow><mn>4</mn></mrow></munderover><munderover><mo>∑</mo><mrow><mi>k</mi><mo stretchy="false">=</mo><mn>1</mn></mrow><mrow><mn>3</mn></mrow></munderover><msub><mi>a</mi><mrow><mi>k</mi></mrow></msub><mspace width=".1em"/><msubsup><mi>Ω</mi><mi>m</mi><mn>2</mn></msubsup><mspace width=".2em"/><mi>sin</mi><mo stretchy="false">(</mo><mi>k</mi><msub><mi>θ</mi><mrow><mi>m</mi></mrow></msub><mo stretchy="false">+</mo><msub><mi>φ</mi><mrow><mi>m</mi><mi>k</mi></mrow></msub><mo stretchy="false">)</mo></mrow></math></div>
+      <div class="txt"><b>F</b> = thrust needed; amplitude grows with <b>Ω²</b>.</div>
+      <div class="txt"><span class="mute">Harder step by step:</span><br><b>L0</b> motor lines → <b>L1</b> unequal motors →<br><b>L2</b> broadband + 140 Hz resonance →<br><b>L3</b> real sensor → <b>L4</b> aliasing, saturation</div>
+      <div class="find">The truth is known: we can score any filter.</div>
+    </section>
   </div>
 
-  <!-- ================= PANEL 3: results ================= -->
+  <!-- ================= PANEL B ================= -->
   <div class="col">
-    <h2><span class="num">3</span>Results</h2>
-    <div class="box"><div class="txt mute" style="margin-bottom:2.5mm">COMMON, gyroscope (mean of 4 flights)</div>
-      <div class="kpi">
-        <div><i>error M1</i><b id="kM1">0.094</b><span id="kM1l">°/s · B1 0.194</span></div>
-        <div><i>delay M2</i><b id="kM2">0.68</b><span id="kM2l">ms · B1 2.2</span></div>
-        <div><i>vibration</i><b id="kM3">−32</b><span id="kM3l">dB M3 · B1 −9</span></div>
-      </div>
-    </div>
-    <div class="box">
-      <svg viewBox="0 0 400 172" aria-label="COMMON mean gyro M1: B1 0.194, RPM-Notch 0.094 (minus 51 percent), B0 0.086 fails the gate">
-        <g font-family="system-ui,Segoe UI,sans-serif" font-size="20" fill="#13233A">
-          <text x="0" y="22" font-weight="700">Error M1 (°/s), lower is better</text>
-          <text x="0" y="66" font-weight="700" fill="#E0601C">B1</text><rect x="128" y="46" width="200" height="28" rx="4" fill="#E0601C"/><text x="336" y="67">0.194</text>
-          <text x="0" y="112" font-weight="700" fill="#257DE0">ours</text><rect x="128" y="92" width="97" height="28" rx="4" fill="#257DE0"/><text x="233" y="113"><tspan font-weight="700">0.094</tspan> (−51 %)</text>
-          <text x="0" y="158" font-weight="700" fill="#8A94A6">no filter</text><rect x="128" y="138" width="89" height="28" rx="4" fill="#C9D1DB"/><text x="225" y="159" fill="#B3261E" font-weight="700">fails M3</text>
+    <section class="step">
+      <h2><span class="num">3</span><span>Score and baseline<small>B1 = low-pass 100 Hz. Good enough?</small></span></h2>
+      <div class="met"><b>M1</b><span>error on true motion, 0–80 Hz: <b>ranks</b></span><b>M2</b><span>delay, must be ≤ 3 ms</span><b>M3</b><span>vibration left (&gt; 100 Hz), must be ≤ B1</span></div>
+      <div class="txt"><b>No filter</b>: M1 only 0.086, but <span class="rd">fails M3</span>.</div>
+      <svg viewBox="0 4 400 92" aria-label="Sketch: the low-pass output follows the true motion late; the gap is the error">
+        <path d="M10,76 C70,76 80,14 140,14 C200,14 210,82 270,82 C320,82 335,40 390,34 L390,46 C350,58 332,82 294,82 C234,82 224,14 164,14 C104,14 94,76 34,76 Z" fill="#E0601C" opacity=".2"/>
+        <path d="M10,76 C70,76 80,14 140,14 C200,14 210,82 270,82 C320,82 335,40 390,34" fill="none" stroke="#13233A" stroke-width="4"/>
+        <path d="M10,76 L34,76 C94,76 104,14 164,14 C224,14 234,82 294,82 C332,82 350,58 390,46" fill="none" stroke="#E0601C" stroke-width="4" stroke-dasharray="9,6"/>
+        <g font-size="19" font-weight="700"><text x="18" y="40" fill="#13233A">true</text><text x="232" y="34" fill="#C9500F">B1 is late</text></g>
+      </svg>
+      <div class="eq"><math display="block"><mrow><mi>τ</mi><mo stretchy="false">=</mo><mfrac><mrow><msqrt><mn>2</mn></msqrt></mrow><mrow><mn>2</mn><mi>π</mi><msub><mi>f</mi><mrow><mi>c</mi></mrow></msub></mrow></mfrac><mo stretchy="false">=</mo><mn>2.25</mn><mtext> ms</mtext><mspace width="1.4em"/><mtext>error</mtext><mo stretchy="false">≈</mo><mi>τ</mi><mo stretchy="false">·</mo><mfrac><mrow><mi>d</mi><mi>ω</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac></mrow></math></div>
+      <div class="find">In fast turns, B1's error is mostly delay. Cut only the motor lines instead?</div>
+    </section>
+
+    <section class="step grow">
+      <h2><span class="num">4</span><span>Experiment 1: notches<small>Can we cut only the motor lines?</small></span></h2>
+      <svg viewBox="0 0 400 146" style="width:86%;margin:0 auto" aria-label="Gain sketch: low-pass falls from 100 Hz; notches are narrow dips at f, 2f, 3f">
+        <g font-size="22" fill="#4A5A70">
+          <line x1="12" y1="122" x2="392" y2="122" stroke="#13233A" stroke-width="2.5"/><line x1="12" y1="122" x2="12" y2="6" stroke="#13233A" stroke-width="2.5"/>
+          <text x="392" y="142" text-anchor="end">frequency</text><text x="18" y="17">gain</text>
+          <path d="M12,34 L88,34 C113,36 133,70 193,100 C243,116 330,119 392,120" fill="none" stroke="#E0601C" stroke-width="4.5"/>
+          <path d="M12,34 L200,34 Q215,205 230,34 L280,34 Q295,205 310,34 L355,34 Q370,205 385,34 L392,34" fill="none" stroke="#257DE0" stroke-width="4.5"/>
+          <text x="292" y="20" fill="#1D6CC7" font-weight="700" text-anchor="middle">notches at f, 2f, 3f</text>
+          <text x="22" y="92" fill="#C9500F" font-weight="700">low-pass B1</text>
         </g>
       </svg>
-      
-    </div>
-    <div class="box"><div class="lead" style="margin-bottom:2mm">Cross-test: other teams' data</div>
-      <div style="display:flex;gap:6mm;align-items:baseline">
-        <div><div class="big2">23/23</div><div class="txt mute">pass M2 and M3</div></div>
-        <div><div class="big2">16/23</div><div class="txt mute">lower error than B1</div></div>
+      <div class="eq" style="font-size:6.1mm"><math display="block"><mrow><mi>H</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo><mo stretchy="false">=</mo><mi>g</mi><mfrac><mrow><mn>1</mn><mo stretchy="false">−</mo><mn>2</mn><mi>cos</mi><mspace width=".15em"/><msub><mi>ω</mi><mrow><mn>0</mn></mrow></msub><msup><mi>z</mi><mrow><mo stretchy="false">−</mo><mn>1</mn></mrow></msup><mo stretchy="false">+</mo><msup><mi>z</mi><mrow><mo stretchy="false">−</mo><mn>2</mn></mrow></msup></mrow><mrow><mn>1</mn><mo stretchy="false">−</mo><mn>2</mn><mi>g</mi><mi>cos</mi><mspace width=".15em"/><msub><mi>ω</mi><mrow><mn>0</mn></mrow></msub><msup><mi>z</mi><mrow><mo stretchy="false">−</mo><mn>1</mn></mrow></msup><mo stretchy="false">+</mo><mo stretchy="false">(</mo><mn>2</mn><mi>g</mi><mo stretchy="false">−</mo><mn>1</mn><mo stretchy="false">)</mo><msup><mi>z</mi><mrow><mo stretchy="false">−</mo><mn>2</mn></mrow></msup></mrow></mfrac></mrow></math><div style="height:1.4mm"></div><math display="block"><mrow><msub><mi>ω</mi><mrow><mn>0</mn></mrow></msub><mo stretchy="false">=</mo><mfrac><mrow><mn>2</mn><mi>π</mi><mi>k</mi><msub><mi>f</mi><mrow><mi>m</mi></mrow></msub></mrow><mrow><msub><mi>f</mi><mrow><mi>s</mi></mrow></msub></mrow></mfrac><mspace width="1.2em"/><mi>τ</mi><mo stretchy="false">≈</mo><mo>∑</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn><mi>π</mi><mi>Q</mi><mi>k</mi><msub><mi>f</mi><mrow><mi>m</mi></mrow></msub></mrow></mfrac><mo stretchy="false">=</mo><mn>0.65</mn><mtext> ms</mtext></mrow></math></div>
+      <div class="txt"><b>12 notches</b> (4 motors × 3), Q = 12, f = 150 Hz.</div>
+      <div class="find">Fast, but only 1/20 of our tune flights pass M3: broadband vibration stays.</div>
+    </section>
+  </div>
+
+  <!-- ================= PANEL C ================= -->
+  <div class="col">
+    <section class="step grow">
+      <h2><span class="num">5</span><span>Experiment 2: RPM-Notch<small>How much low-pass must we add back?</small></span></h2>
+      <svg viewBox="0 12 400 58" aria-label="Flow: gyro through 12 notches, then a low-pass mixed in with weight alpha">
+        <g font-size="19" fill="#13233A" text-anchor="middle">
+          <text x="22" y="47">gyro</text>
+          <rect x="62" y="14" width="124" height="54" rx="8" fill="#E7F0FC" stroke="#7FAEE6" stroke-width="2"/><text x="124" y="47" font-weight="700">12 notches</text>
+          <rect x="218" y="14" width="128" height="54" rx="8" fill="#FCEBDD" stroke="#E0A27C" stroke-width="2"/><text x="282" y="47" font-weight="700">+ α·low-pass</text>
+          <text x="384" y="47" font-weight="700">y</text>
+        </g>
+        <g stroke="#4A5A70" stroke-width="2.5" fill="none" marker-end="url(#a)"><path d="M44,41H58"/><path d="M186,41H214"/><path d="M346,41H372"/></g>
+      </svg>
+      <div class="eq"><math display="block"><mrow><mi>y</mi><mo stretchy="false">=</mo><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">−</mo><mi>α</mi><mo stretchy="false">)</mo><msub><mi>y</mi><mrow><mtext>notch</mtext></mrow></msub><mo stretchy="false">+</mo><mi>α</mi><msub><mi>y</mi><mrow><mtext>LP</mtext></mrow></msub></mrow></math><div style="height:1.4mm"></div><math display="block"><mrow><mtext>smallest </mtext><mi>α</mi><mtext> with</mtext><mspace width=".4em"/><mi>P</mi><mo stretchy="false">(</mo><mi>α</mi><mo stretchy="false">)</mo><mo stretchy="false">≤</mo><msup><mn>10</mn><mrow><mo stretchy="false">−</mo><mn>0.1</mn></mrow></msup><mspace width=".15em"/><msub><mi>P</mi><mrow><mtext>B1</mtext></mrow></msub></mrow></math></div>
+      <div class="txt"><b>P</b> = vibration power, last 0.25 s.</div>
+      <table>
+        <tr><th>tried on 20 tune flights</th><th>delay</th><th>pass</th></tr>
+        <tr><td>notches only, α = 0</td><td>0.8 ms</td><td class="rd">1/20</td></tr>
+        <tr><td>full low-pass, α = 1</td><td class="rd">3.0 ms</td><td class="rd">11/20</td></tr>
+        <tr><td>α set once, in hover</td><td>1.1 ms</td><td class="rd">6/20</td></tr>
+        <tr class="win"><td>α updated in flight</td><td>1.5 ms</td><td class="gr">20/20</td></tr>
+      </table>
+      <div class="find">Low-pass only when needed. Design frozen.</div>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">6</span><span>Results<small>COMMON = 4 flights shared by all teams</small></span></h2>
+      <div class="kpi">
+        <div><i>error M1</i><b id="kM1">0.094</b><span id="kM1l">B1 0.194 °/s</span></div>
+        <div><i>delay M2</i><b id="kM2">0.68</b><span id="kM2l">B1 2.2 ms</span></div>
+        <div><i>vibration M3</i><b id="kM3">−32</b><span id="kM3l">B1 −9 dB</span></div>
       </div>
-      <div class="txt" style="margin-top:1.5mm">7 small losses (≤ 8 %): flights with almost no rotation.</div>
-    </div>
-    <div class="box"><div class="lead">Limits</div>
-      <ul><li>Needs the motor speed.</li><li>Broadband vibration brings delay back.</li><li>Synthetic data only, no real flight yet.</li></ul>
-    </div>
+      <table>
+        <tr><th>error vs B1</th><th></th><th>pass</th></tr>
+        <tr><td><b>COMMON</b> (above)</td><td class="gr" id="kGain">−51 %</td><td>4/4</td></tr>
+        <tr><td><b>Our</b> unseen flights</td><td class="gr">−16 … −49 %</td><td>64/64</td></tr>
+        <tr><td><b>Other teams</b></td><td><span class="gr">lower on 16/23</span></td><td>23/23</td></tr>
+      </table>
+      <div class="txt"><b>Limits:</b> needs motor speed; little or no gain if the drone hardly turns; synthetic data.</div>
+      <div class="find">COMMON: half the error, 1/3 the delay.<br>Next: a real flight.</div>
+    </section>
   </div>
 </div>
-<div class="foot"><span>github.com/dkvippro2k5/uav-imu</span><span id="stamp">Details and all numbers: project website</span></div>
+<div class="foot"><span>github.com/dkvippro2k5/1A_IMU-UAV</span><span id="stamp">Details and all numbers: project website</span></div>
 
 <script src="../../web/data/results.js"></script>
 <script>
@@ -160,11 +185,12 @@ if (R && R.methods.includes(TEAM)){
   const m3 = m => mean(COMMON.map(d => row(m, d).M3));
   const neg = v => v.toFixed(0).replace('-', '−');
   document.getElementById('kM1').textContent = rk[TEAM].M1.toFixed(3);
-  document.getElementById('kM1l').textContent = `°/s · B1 ${rk.B1.M1.toFixed(3)}`;
+  document.getElementById('kM1l').textContent = `B1 ${rk.B1.M1.toFixed(3)} °/s`;
   document.getElementById('kM2').textContent = m2(TEAM).toFixed(2);
-  document.getElementById('kM2l').textContent = `ms · B1 ${m2('B1').toFixed(1)}`;
+  document.getElementById('kM2l').textContent = `B1 ${m2('B1').toFixed(1)} ms`;
   document.getElementById('kM3').textContent = neg(m3(TEAM));
-  document.getElementById('kM3l').textContent = `dB M3 · B1 ${neg(m3('B1'))}`;
+  document.getElementById('kM3l').textContent = `B1 ${neg(m3('B1'))} dB`;
+  document.getElementById('kGain').textContent = `${neg(100 * (rk[TEAM].M1 / rk.B1.M1 - 1))} %`;
   document.getElementById('stamp').textContent = `numbers: ${R.built}, ${R.commit}`;
 }
 </script>
