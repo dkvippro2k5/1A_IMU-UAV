@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Lab · UAV IMU Vibration Suppression · Team-01</title>
+<!-- Interactive flight viewer for presentations. Data: web/data/flightlab/ (python web/build_flight_lab.py).
+     Every signal and score shown is a real run of the committed code on the generated datasets; nothing is simulated
+     in the browser. Works offline from file:// (no fetch, no CDN): each dataset is a .js file loaded on demand. -->
+<script>
+const LANG = (new URLSearchParams(location.search).get('lang') || localStorage.getItem('lang') || 'vi') === 'en' ? 'en' : 'vi';
+document.documentElement.lang = LANG;
+const L = (vi, en) => LANG === 'en' ? en : vi;
+</script>
+<style>
+:root{--ink:#13233A;--ink2:#4A5A70;--mute:#8A94A6;--line:#DCE3EC;--bg:#F6F8FB;--card:#fff;--navy:#0B4A8F;
+  --b1:#E0601C;--team:#257DE0;--meas:#9AA6B6;--true:#13233A;--ok:#2E7D3A;--bad:#B3261E;--fs:15px}
+html[lang=en] [data-l=vi], html[lang=vi] [data-l=en]{display:none !important}
+*{box-sizing:border-box}
+body{margin:0;font:var(--fs)/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+body.present{--fs:19px}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:1.25em;margin:0;color:var(--navy)}
+header .tag{font-size:.78em;background:#E3F2E6;color:#1E6B2C;border-radius:6px;padding:2px 8px;font-weight:600}
+header .sp{flex:1}
+button,select{font:inherit;font-size:.92em;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;cursor:pointer;color:var(--ink)}
+button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.wrap{display:grid;grid-template-columns:300px 1fr;gap:14px;padding:14px 18px}
+body.present .wrap{grid-template-columns:340px 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:1em;color:var(--navy)}
+.side{display:flex;flex-direction:column;gap:12px}
+.lbl{font-size:.8em;color:var(--ink2);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:5px}
+.seg button{padding:4px 9px}
+.list{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto}
+.list button{text-align:left;display:flex;justify-content:space-between;gap:6px;padding:5px 9px}
+.list small{color:var(--mute)} .list button.on small{color:#CFE0F5}
+.chip{align-self:flex-start;font-size:.72em;border-radius:5px;padding:1px 6px;font-weight:600}
+.chip.tune{background:#FCEBDD;color:#9A3F0F} .chip.eval{background:#E3F2E6;color:#1E6B2C} .chip.ranking{background:#EAF2FC;color:#0B4A8F}
+.desc{font-size:.88em;color:var(--ink2);margin-top:6px}
+.main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.row{display:grid;gap:14px}
+.r2{grid-template-columns:1fr 1fr}
+canvas{display:block;width:100%}
+#view{height:min(660px,72vh);min-height:460px;border-radius:10px;background:linear-gradient(#F3F7FC,#E6EDF6);cursor:grab}
+body.present #view{height:min(760px,74vh)}
+.ctl{display:flex;align-items:center;gap:8px;margin-top:8px}
+.ctl input[type=range]{flex:1}
+.ctl .t{font-variant-numeric:tabular-nums;min-width:110px;text-align:right;color:var(--ink2)}
+table{border-collapse:collapse;width:100%;font-size:.9em}
+td,th{overflow-wrap:anywhere;padding:4px 6px;border-bottom:1px solid #EEF2F7;text-align:left;vertical-align:top}
+th{color:var(--ink2);font-weight:600;font-size:.85em}
+td.v{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kpi{border-radius:10px;padding:8px 10px;border:2px solid transparent;background:#F1F5FA}
+.kpi{cursor:pointer}.kpi.best{background:#EAF2FC}.kpi.sel{border-color:var(--navy)}
+.algo{background:#F6F8FB;border-left:4px solid var(--navy);border-radius:6px;padding:8px 10px;font-size:.9em}
+.kpi h4{margin:0 0 4px;font-size:.85em}
+.kpi .m{display:flex;justify-content:space-between;font-size:.88em;font-variant-numeric:tabular-nums}
+.kpi .m b{font-size:1.05em}
+.gate{font-size:.78em;font-weight:700;border-radius:5px;padding:1px 6px}
+.gate.ok{background:#E3F2E6;color:var(--ok)} .gate.no{background:#FBE4E2;color:var(--bad)}
+.key{display:flex;flex-wrap:wrap;gap:10px;font-size:.82em;color:var(--ink2);margin:2px 0 6px}
+.key i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.note{font-size:.8em;color:var(--mute);margin:6px 0 0}
+.ch{height:230px} body.present .ch{height:270px}
+.ch2{height:150px} body.present .ch2{height:180px}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.loading{position:fixed;right:18px;bottom:18px;background:#13233A;color:#fff;padding:8px 14px;border-radius:8px;font-size:.9em;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Flight Lab</h1>
+  <span class="tag" data-l="vi">CHẠY THẬT trên dữ liệu mô phỏng · code đã commit</span><span class="tag" data-l="en">REAL RUNS on synthetic data · committed code</span>
+  <span class="sp"></span>
+  <a href="../index.html" style="font-size:.9em"><span data-l="vi">← Trang chính</span><span data-l="en">← Main page</span></a>
+  <button id="presentBtn"></button><button id="langBtn"></button>
+</header>
+
+<div class="wrap">
+  <!-- ================= controls ================= -->
+  <div class="side">
+    <div class="card">
+      <h3><span data-l="vi">Chọn dữ liệu</span><span data-l="en">Choose data</span></h3>
+      <div class="lbl"><span data-l="vi">Nguồn dữ liệu</span><span data-l="en">Data source</span></div>
+      <div class="seg" id="srcSeg"></div>
+      <div class="lbl" id="subLbl"></div>
+      <div class="seg" id="subSeg"></div>
+      <div class="desc" id="subDesc"></div>
+      <div class="lbl"><span data-l="vi">Quỹ đạo bay</span><span data-l="en">Trajectory</span></div>
+      <div class="list" id="manList"></div>
+    </div>
+    <div class="card">
+      <h3><span data-l="vi">Hiển thị</span><span data-l="en">Display</span></h3>
+      <div class="lbl"><span data-l="vi">Trục gyro</span><span data-l="en">Gyro axis</span></div>
+      <div class="seg" id="axisSeg"></div>
+      <div class="lbl"><span data-l="vi">Thuật toán chính (A)</span><span data-l="en">Main algorithm (A)</span></div>
+      <div class="seg" id="methSeg"></div>
+      <div class="lbl"><span data-l="vi">So sánh với (B)</span><span data-l="en">Compare with (B)</span></div>
+      <div class="seg" id="refSeg"></div>
+      <div class="lbl"><span data-l="vi">Hiển thị kèm</span><span data-l="en">Also show</span></div>
+      <div class="seg" id="sigSeg"></div>
+      <div class="lbl"><span data-l="vi">Phổ của</span><span data-l="en">Spectrum of</span></div>
+      <div class="seg" id="sensSeg"></div>
+    </div>
+    <div class="card">
+      <h3><span data-l="vi">Thông số bộ dữ liệu</span><span data-l="en">Dataset parameters</span></h3>
+      <table id="paramTable"></table>
+      <p class="note" id="stamp"></p>
+    </div>
+  </div>
+
+  <!-- ================= main ================= -->
+  <div class="main">
+    <div class="card">
+      <div class="hdr"><h3 id="viewTitle"></h3><span class="note" style="margin:0" data-l="vi">Kéo để xoay · cuộn để phóng to · Space: phát/dừng</span><span class="note" style="margin:0" data-l="en">Drag to rotate · scroll to zoom · Space: play/pause</span></div>
+      <canvas id="view"></canvas>
+      <div class="ctl"><button id="playBtn">▶</button><div class="seg" id="speedSeg"></div><input type="range" id="tSlider" min="0" max="1000" value="0"><span class="t" id="tRead"></span><button id="bestBtn"></button></div>
+    </div>
+
+    <div class="row r2">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h3><span data-l="vi">Kết quả chấm điểm (bộ dữ liệu này)</span><span data-l="en">Scores (this dataset)</span></h3>
+        <div class="kpis" id="kpis"></div>
+        <p class="note" id="kpiNote" style="margin:0"></p>
+        <div class="algo" id="algoDesc"></div>
+      </div>
+      <div class="card">
+        <h3><span data-l="vi">Tốc độ 4 động cơ và α</span><span data-l="en">Motor speeds and α</span></h3>
+        <div class="key" id="motKey"></div>
+        <canvas class="ch" id="chMot"></canvas>
+        <p class="note" data-l="vi">α: phần low-pass mà RPM-Notch trộn thêm (0 = chỉ notch, 1 = notch + B1).</p>
+        <p class="note" data-l="en">α: share of low-pass RPM-Notch mixes in (0 = notches only, 1 = notches + B1).</p>
+      </div>
+    </div>
+
+    <div class="row r2">
+      <div class="card">
+        <div class="hdr"><h3 id="zoomTitle"></h3></div>
+        <div class="key" id="zoomKey"></div>
+        <canvas class="ch" id="chZoom"></canvas>
+        <div class="key" id="zoomErrKey" style="margin-top:8px"></div>
+        <canvas class="ch2" id="chZoomErr"></canvas>
+        <p class="note" id="zoomNote"></p>
+      </div>
+      <div class="card">
+        <div class="hdr"><h3 id="envTitle"></h3></div>
+        <div class="key" id="envKey"></div>
+        <canvas class="ch" id="chEnv"></canvas>
+        <p class="note" data-l="vi">Mỗi dải là khoảng min–max trong 50 ms: dải càng dày, rung càng mạnh. Bấm vào biểu đồ để tua.</p>
+        <p class="note" data-l="en">Each band is the min-max over 50 ms: the thicker the band, the stronger the vibration. Click to seek.</p>
+      </div>
+    </div>
+
+    <div class="row r2">
+      <div class="card">
+        <div class="hdr"><h3><span data-l="vi">Phổ theo thời gian (spectrogram)</span><span data-l="en">Spectrogram</span></h3><div class="seg" id="specSeg"></div></div>
+        <div class="key" id="specKey"></div>
+        <canvas class="ch" id="chSpec"></canvas>
+        <p class="note" data-l="vi">Gyro 3 trục cộng lại. Vạch đứt: tốc độ động cơ ×1, ×2, ×3 (đã tính gập tần khi fs thấp). Rung bám đúng các vạch này.</p>
+        <p class="note" data-l="en">Gyro, 3 axes summed. Dashed: motor speed ×1, ×2, ×3 (folded when fs is low). The vibration follows these lines.</p>
+      </div>
+      <div class="card">
+        <div class="hdr"><h3 id="psdTitle"></h3></div>
+        <div class="key" id="psdKey"></div>
+        <canvas class="ch" id="chPsd"></canvas>
+        <p class="note" data-l="vi">Cả chuyến bay, 3 trục cộng lại. Vùng xanh lá: dải chuyển động 0–80 Hz (M1). Vạch cam nhạt: tốc độ động cơ tại thời điểm đang xem.</p>
+        <p class="note" data-l="en">Whole flight, 3 axes summed. Green band: motion band 0-80 Hz (M1). Light orange ticks: motor speeds at the current time.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="loading" id="loading"></div>
+
+<script src="data/flightlab/catalog.js"></script>
+<script>
+"use strict";
+const CAT = window.FLIGHTLAB;
+window.FLIGHTLAB_DATA = window.FLIGHTLAB_DATA || {};
+const $ = s => document.querySelector(s);
+const COL = {true:'#13233A', meas:'#9AA6B6', B1:'#E0601C', 'RPM-Notch':'#257DE0', 'RPM-Notch-degraded':'#7FB2EE', B0:'#8A94A6'};
+const MNAME = {B0:L('B0 · không lọc', 'B0 · no filter'), B1:'B1 · low-pass 100 Hz', 'RPM-Notch':L('RPM-Notch (nhóm)', 'RPM-Notch (team)'), 'RPM-Notch-degraded':L('RPM-Notch, RPM trễ + nhiễu', 'RPM-Notch, late noisy RPM')};
+const ALGO = {
+  B0:L('<b>B0 · không lọc.</b> Đầu ra = tín hiệu đo. Không trễ, nhưng giữ nguyên toàn bộ rung (M3 = 0 dB) nên luôn trượt cổng. Dùng để thấy rung gây hại tới đâu.',
+       '<b>B0 · no filter.</b> Output = measurement. No delay, but all the vibration stays (M3 = 0 dB), so it always fails the gate. Shows how much harm the vibration does.'),
+  B1:L('<b>B1 · Butterworth low-pass bậc 2, cắt 100 Hz</b> (accel 50 Hz). Chặn mọi thứ trên 100 Hz, không cần RPM. Trễ cố định khoảng 2.2 ms; ở 150 Hz chỉ giảm khoảng 8 dB. Mốc mà mọi phương pháp phải vượt.',
+       '<b>B1 · 2nd-order Butterworth low-pass at 100 Hz</b> (accel 50 Hz). Cuts everything above 100 Hz, needs no RPM. Fixed delay of about 2.2 ms; only about −8 dB at 150 Hz. The bar every method must beat.'),
+  'RPM-Notch':L('<b>RPM-Notch (nhóm).</b> 12 notch hẹp (Q 12) tại tốc độ động cơ ×1, ×2, ×3, dời theo RPM mỗi 2 ms (tính cả gập tần). Khi còn rung dải rộng, trộn thêm low-pass theo α, vừa đủ để rung còn lại thấp hơn B1 1 dB. Trễ khoảng 0.65–1.4 ms.',
+       '<b>RPM-Notch (team).</b> 12 narrow notches (Q 12) at motor speed ×1, ×2, ×3, moved with the RPM every 2 ms (folding included). When broadband vibration is left, a low-pass is mixed in with weight α, just enough to stay 1 dB under B1. Delay about 0.65–1.4 ms.'),
+  'RPM-Notch-degraded':L('<b>RPM-Notch, RPM trễ + nhiễu.</b> Cùng thuật toán nhưng RPM đầu vào bị trễ 2 ms và nhiễu 1 % (luật 5 của interface): kiểm tra độ bền khi tín hiệu tốc độ động cơ không hoàn hảo. Báo cáo, không xếp hạng.',
+       '<b>RPM-Notch, late noisy RPM.</b> Same method with the input RPM 2 ms late and 1 % noisy (interface rule 5): robustness when the motor-speed signal is imperfect. Reported, not ranked.')};
+const FILT = ['B1', 'RPM-Notch', 'RPM-Notch-degraded'];
+const shownFilters = () => FILT.filter(m => m === S.method || m === S.ref || S.ref === 'all');
+const showMeas = () => S.showMeas || S.method === 'B0' || S.ref === 'B0' || S.ref === 'all';
+const MI = {B0:0, B1:1, 'RPM-Notch':2, 'RPM-Notch-degraded':3};
+const ALL = ['B0', 'B1', 'RPM-Notch', 'RPM-Notch-degraded'];
+const cmpList = () => S.ref === 'none' ? [S.method] : S.ref === 'all' ? [S.method, ...ALL.filter(m => m !== S.method)] : [S.method, S.ref];
+const SHORT = {B0:'B0', B1:'B1', 'RPM-Notch':'RPM-Notch', 'RPM-Notch-degraded':L('RPM-Notch (RPM trễ)', 'RPM-Notch (late RPM)')};
+const INK = m => m === 'RPM-Notch-degraded' ? '#2F6DB0' : m === 'B0' ? '#5F6B7D' : COL[m];
+const MOTCOL = ['#257DE0', '#E0601C', '#2E9E5B', '#9B51E0'];
+const MOTNAME = [L('trước-trái', 'front-left'), L('trước-phải', 'front-right'), L('sau-phải', 'rear-right'), L('sau-trái', 'rear-left')];
+
+if (!CAT) document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px;color:#B3261E">web/data/flightlab/catalog.js missing: run <code>python web/build_flight_lab.py</code>.</p>');
+
+/* ---------------- dataset groups ---------------- */
+const SOURCES = [
+  {id:'baseline', vi:'COMMON (chung)', en:'COMMON (shared)'},
+  {id:'advanced', vi:'Dữ liệu nhóm', en:'Team data'},
+  {id:'levels', vi:'Cấp độ L0–L4', en:'Levels L0-L4'},
+  {id:'challenge', vi:'Challenge', en:'Challenge'}];
+const CASES = {
+  light: [L('rung nhẹ', 'light vibration'), L('Biên độ rung 5 °/s mỗi động cơ ở 200 Hz, có rung dải rộng và cộng hưởng khung 140 Hz, cảm biến BMI270 đầy đủ.', '5 °/s per motor at 200 Hz, with broadband vibration, 140 Hz frame resonance and the full BMI270 sensor.')],
+  medium: [L('rung vừa', 'medium vibration'), L('15 °/s mỗi động cơ ở 200 Hz. Đây cũng là cấp L3.', '15 °/s per motor at 200 Hz. This is also level L3.')],
+  heavy: [L('rung mạnh', 'heavy vibration'), L('40 °/s mỗi động cơ ở 200 Hz.', '40 °/s per motor at 200 Hz.')],
+  medium_alias: [L('gập tần (1 kHz)', 'aliasing (1 kHz)'), L('Rung vừa, lấy mẫu 1 kHz và bỏ bộ lọc trong chip: hài cao gập xuống vùng thấp.', 'Medium vibration, 1 kHz sampling without the on-chip low-pass: high harmonics fold down.')],
+  heavy_sat: [L('bão hòa accel', 'accel saturation'), L('Rung mạnh, dải đo accel chỉ ±4 g nên bị cắt đỉnh. Gyro giống hệt ca heavy.', 'Heavy vibration, accel range ±4 g, so it clips. The gyro is identical to heavy.')]};
+const LEVELS = [
+  {id:'L0', src:'levels', sub:'L0_base', d:L('Chuyển động + vạch rung động cơ + nhiễu trắng cảm biến.', 'Motion + motor lines + white sensor noise.')},
+  {id:'L1', src:'levels', sub:'L1_motor_spread', d:L('+ 4 động cơ lệch nhau (lực đẩy ±3 %).', '+ motors that differ (thrust ±3 %).')},
+  {id:'L2', src:'levels', sub:'L2_broadband_resonance', d:L('+ rung dải rộng và cộng hưởng khung 140 Hz.', '+ broadband vibration and 140 Hz frame resonance.')},
+  {id:'L3', src:'advanced', sub:'medium', d:L('+ cảm biến thật: bias, trôi, lượng tử 16 bit, giới hạn dải đo (= ca medium).', '+ real sensor: bias, drift, 16-bit steps, range (= team case medium).')},
+  {id:'L4 alias', src:'advanced', sub:'medium_alias', d:L('+ gập tần: lấy mẫu 1 kHz, không có bộ lọc trong chip.', '+ aliasing: 1 kHz, no on-chip low-pass.')},
+  {id:'L4 sat', src:'advanced', sub:'heavy_sat', d:L('+ bão hòa accel ±4 g (rung mạnh).', '+ accelerometer saturation ±4 g (heavy vibration).')}];
+
+const S = {src:'baseline', sub:'', id:null, axis:0, sens:'gyro', spec:'meas', method:'RPM-Notch', ref:'B1', showTrue:true, showMeas:true,
+           t:0, playing:false, speed:1, az:-0.9, el:0.55, zoom:1, D:null, item:null};
+const byId = Object.fromEntries((CAT ? CAT.datasets : []).map(d => [d.id, d]));
+
+function subsOf(src){
+  if (src === 'levels') return LEVELS.map(l => l.id);
+  const s = [...new Set(CAT.datasets.filter(d => d.source === src).map(d => d.sub))];
+  return src === 'advanced' ? ['light', 'medium', 'heavy', 'medium_alias', 'heavy_sat'].filter(x => s.includes(x)) : s;
+}
+function itemsOf(src, sub){
+  if (src === 'levels') { const l = LEVELS.find(x => x.id === sub); return CAT.datasets.filter(d => d.source === l.src && d.sub === l.sub); }
+  return CAT.datasets.filter(d => d.source === src && d.sub === sub);
+}
+function seg(box, items, cur, on){
+  box.innerHTML = '';
+  for (const [v, label] of items){ const b = document.createElement('button'); b.textContent = label; if (v === cur) b.classList.add('on'); b.onclick = () => on(v); box.appendChild(b); }
+}
+
+function renderControls(){
+  seg($('#srcSeg'), SOURCES.map(s => [s.id, L(s.vi, s.en)]), S.src, v => { S.src = v; S.sub = ''; pickDefault(); });
+  const subs = S.src === 'baseline' ? [] : subsOf(S.src);
+  $('#subLbl').innerHTML = S.src === 'advanced' ? L('Loại nhiễu / ca', 'Noise case') : S.src === 'levels' ? L('Cấp bậc dữ liệu', 'Data level') : S.src === 'challenge' ? L('Tình huống khó', 'Hard case') : '';
+  $('#subLbl').style.display = subs.length ? '' : 'none';
+  seg($('#subSeg'), subs.map(s => [s, S.src === 'advanced' ? `${s} · ${CASES[s] ? CASES[s][0] : ''}` : s.replace(/_/g, ' ')]), S.sub, v => { S.sub = v; pickDefault(true); });
+  let d = '';
+  if (S.src === 'baseline') d = L('4 chuyến bay mô phỏng 6-DOF của bộ sinh chung COMMON, dùng để xếp hạng giữa các nhóm. Chỉ có vạch rung và nhiễu trắng.', 'Four 6-DOF flights of the shared COMMON generator, used for the ranking. Motor lines and white noise only.');
+  else if (S.src === 'advanced') d = CASES[S.sub] ? CASES[S.sub][1] : '';
+  else if (S.src === 'levels') d = (LEVELS.find(l => l.id === S.sub) || {}).d || '';
+  else if (S.item) d = S.item.challenge;
+  $('#subDesc').textContent = d;
+  const list = $('#manList'); list.innerHTML = '';
+  for (const it of itemsOf(S.src, S.sub || '')){
+    const b = document.createElement('button'); if (it.id === S.id) b.classList.add('on');
+    const g = it.group || '';
+    b.innerHTML = `<span>${it.name.replace(/_/g, ' ')}<br><small>${(it.desc || '').slice(0, 60)}</small></span>${g ? `<span class="chip ${g}">${g === 'ranking' ? L('xếp hạng', 'ranking') : g}</span>` : ''}`;
+    b.onclick = () => select(it.id); list.appendChild(b);
+  }
+  seg($('#axisSeg'), [[0, 'x · roll'], [1, 'y · pitch'], [2, 'z · yaw']], S.axis, v => { S.axis = v; renderStatic(); });
+  const mb = $('#methSeg'); mb.innerHTML = '';
+  for (const k of ['B0', 'B1', 'RPM-Notch', 'RPM-Notch-degraded']){ const b = document.createElement('button'); b.textContent = MNAME[k]; b.style.borderLeft = `5px solid ${COL[k]}`;
+    if (S.method === k) b.classList.add('on'); b.onclick = () => setMethod(k); mb.appendChild(b); }
+  const sb = $('#sigSeg'); sb.innerHTML = '';
+  const rb = $('#refSeg'); rb.innerHTML = '';
+  for (const k of ['none', ...ALL.filter(m => m !== S.method), 'all']){ const b = document.createElement('button');
+    b.textContent = k === 'none' ? L('không so sánh', 'none') : k === 'all' ? L('tất cả', 'all') : MNAME[k]; if (COL[k]) b.style.borderLeft = `5px solid ${COL[k]}`;
+    if (S.ref === k) b.classList.add('on'); b.onclick = () => { S.ref = k; renderControls(); renderKpis(); renderStatic(); }; rb.appendChild(b); }
+  for (const [k, lab, col] of [['showTrue', L('Chuyển động thật', 'True motion'), COL.true], ['showMeas', L('Tín hiệu đo', 'Measured'), COL.meas]]){
+    const b = document.createElement('button'); b.textContent = lab; b.style.borderLeft = `5px solid ${col}`; if (S[k]) b.classList.add('on');
+    b.onclick = () => { S[k] = !S[k]; renderControls(); prepSpec(); renderStatic(); }; sb.appendChild(b); }
+  seg($('#sensSeg'), [['gyro', 'Gyro'], ['acc', 'Accel']], S.sens, v => { S.sens = v; renderControls(); drawPsd(); });
+  seg($('#specSeg'), [['meas', L('Đo được', 'Measured')], ...(S.method === 'B0' ? [] : [['filt', L('Sau ', 'After ') + S.method.replace('-degraded', L(' (RPM trễ)', ' (late RPM)'))]])], S.spec, v => { S.spec = v; renderControls(); prepSpec(); drawSpec(); });
+  seg($('#speedSeg'), [[0.125, '⅛×'], [0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], S.speed, v => { S.speed = v; renderControls(); });
+  $('#bestBtn').textContent = L('⤳ Đoạn RPM-Notch hơn B1 rõ nhất', '⤳ Where RPM-Notch beats B1 most');
+  $('#bestBtn').style.display = S.D && S.D.best != null ? '' : 'none';
+}
+function setMethod(k){ if (S.ref === k) S.ref = S.method !== k ? S.method : (k === 'B1' ? 'RPM-Notch' : 'B1'); S.method = k; if (k === 'B0') S.spec = 'meas'; renderControls(); renderKpis(); prepSpec(); renderStatic(); frame(); }
+function pickDefault(keepSub){
+  if (S.src !== 'baseline' && !S.sub) S.sub = S.src === 'advanced' ? 'medium' : subsOf(S.src)[0];
+  if (S.src === 'baseline') S.sub = '';
+  const items = itemsOf(S.src, S.sub);
+  const prefer = S.item ? items.find(d => d.name === S.item.name) : null;
+  const pick = prefer || items.find(d => /e1_|demo|f1_/.test(d.name)) || items[0];
+  if (pick) select(pick.id); else renderControls();
+}
+
+/* ---------------- data loading and decoding ---------------- */
+function dec(e){
+  const bin = atob(e.b), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const q = new Int16Array(u.buffer), c = e.c, n = q.length / c, out = [];
+  for (let j = 0; j < c; j++){ const a = new Float32Array(n), s = e.s[j]; for (let i = 0; i < n; i++) a[i] = q[i * c + j] * s; out.push(a); }
+  return out;
+}
+function decU8(b){ const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function load(id, cb){
+  if (window.FLIGHTLAB_DATA[id]) return cb(window.FLIGHTLAB_DATA[id]);
+  $('#loading').style.display = 'block'; $('#loading').textContent = L('Đang tải ', 'Loading ') + id.replace(/__/g, '/') + ' …';
+  const sc = document.createElement('script'); sc.src = `data/flightlab/${id}.js`;
+  sc.onload = () => { $('#loading').style.display = 'none'; cb(window.FLIGHTLAB_DATA[id]); };
+  sc.onerror = () => { $('#loading').textContent = L('Không tìm thấy dữ liệu: chạy python web/build_flight_lab.py', 'Data missing: run python web/build_flight_lab.py'); };
+  document.head.appendChild(sc);
+}
+function select(id){
+  S.id = id; S.item = byId[id];
+  history.replaceState(null, '', '#' + id);
+  load(id, raw => {
+    if (S.id !== id) return;
+    const tr = dec(raw.track), env = dec(raw.env);
+    S.D = {raw, fs:raw.fs, th:raw.track_hz, eh:raw.env_hz, p:[tr[0], tr[1], tr[2]], q:[tr[3], tr[4], tr[5], tr[6]],
+           mot:[tr[7], tr[8], tr[9], tr[10]], gt:[tr[11], tr[12], tr[13]], alpha:tr[14], env,
+           wins: raw.wins.map(w => ({t0:w.t0, d:dec(w.d)})), n:tr[0].length, best:null};
+    if (raw.err){                                     // scored error per 50 ms block: pooled over axes, vibration left, running M1
+      const E = dec(raw.err), nb = E[0].length, tb = Math.round(0.5 * raw.env_hz);
+      S.D.pe = [], S.D.vib = [], S.D.cum = [];
+      for (let k = 0; k < 4; k++){
+        const pe = new Float32Array(nb), cum = new Float64Array(nb); let acc = 0;
+        for (let i = 0; i < nb; i++){ pe[i] = Math.sqrt((E[4 * k][i] ** 2 + E[4 * k + 1][i] ** 2 + E[4 * k + 2][i] ** 2) / 3); if (i >= tb && i < nb - tb) acc += pe[i] ** 2; else pe[i] = NaN; cum[i] = acc; }      // the first and last 0.5 s are not scored (M1 trims them)
+        S.D.pe.push(pe); S.D.vib.push(E[4 * k + 3]); S.D.cum.push(cum); }
+      S.D.tb = tb;
+      // moment where RPM-Notch gains most over B1 (2 s mean of the gap); no button when it never gains
+      const g = Array.from(S.D.pe[1], (v, i) => v - S.D.pe[2][i]), h = Math.round(raw.env_hz);
+      let bi = -1, bv = 0; for (let i = tb + h; i < nb - tb - h; i++){ let m = 0; for (let j = i - h; j < i + h; j++) m += g[j]; if (m > bv){ bv = m; bi = i; } }
+      S.D.best = bi >= 0 ? (bi + 0.5) / raw.env_hz : null; }
+    const P = S.D.p; let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let k = 0; k < 3; k++) for (let i = 0; i < S.D.n; i++){ lo[k] = Math.min(lo[k], P[k][i]); hi[k] = Math.max(hi[k], P[k][i]); }
+    S.D.lo = lo; S.D.hi = hi; S.D.ext = Math.max(1, hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+    S.D.dur = S.item.duration; S.t = Math.min(S.t, S.D.dur);
+    if (!(S.t > 0)) S.t = Math.min(4, S.D.dur / 3);
+    renderControls(); renderParams(); renderKpis(); prepSpec(); renderStatic();
+  });
+}
+
+/* ---------------- parameters and scores ---------------- */
+function renderParams(){
+  const it = S.item, p = it.params || {}, f = (v, d = 1) => v == null ? '–' : (+v).toFixed(d);
+  const rows = [
+    [L('Bộ dữ liệu', 'Dataset'), it.key],
+    [L('Nhóm tham số', 'Split'), it.group === 'ranking' ? L('xếp hạng (COMMON)', 'ranking (COMMON)') : it.group === 'tune' ? L('tune (dùng chọn tham số)', 'tune (used to choose parameters)') : it.group === 'eval' ? L('eval (chưa thấy khi chọn tham số)', 'eval (held out)') : it.group],
+    [L('Mô tả quỹ đạo', 'Trajectory'), it.desc || '–'],
+    [L('Thời lượng · tần số lấy mẫu', 'Duration · sampling'), `${f(it.duration, 1)} s · ${f(it.fs, 0)} Hz`],
+    [L('Tốc độ động cơ', 'Motor speed'), `${it.motor_hz[0]}–${it.motor_hz[1]} Hz` + (p.hover_hz ? L(` (hover ${f(p.hover_hz, 0)})`, ` (hover ${f(p.hover_hz, 0)})`) : '')],
+    [L('Xoay lớn nhất (gyro thật)', 'Max rotation (true gyro)'), `${f(it.gyro_true_max_dps, 0)} °/s`],
+    [L('Biên độ rung (vạch ×1)', 'Vibration amplitude (line ×1)'), p.gyro_amp_dps != null ? `${f(p.gyro_amp_dps, 1)} °/s · ${f(p.acc_amp, 1)} m/s²` + (p.ref_hz ? L(` tại ${p.ref_hz} Hz`, ` at ${p.ref_hz} Hz`) : '') : '–'],
+    [L('Tỉ lệ hài ×1 : ×2 : ×3', 'Harmonics ×1 : ×2 : ×3'), p.rel_amp ? p.rel_amp.join(' : ') : '–'],
+    [L('Rung dải rộng', 'Broadband vibration'), p.bb_gyro_dps != null ? `${f(p.bb_gyro_dps, 1)} °/s · ${p.bb_band ? p.bb_band.join('–') + ' Hz' : ''}` : L('không có', 'none')],
+    [L('Cộng hưởng khung', 'Frame resonance'), p.res_hz ? `${p.res_hz} Hz · Q ${p.res_q} · ×${p.res_gain}` : L('không có', 'none')],
+    [L('Mật độ nhiễu cảm biến', 'Sensor noise density'), p.gyro_density_dps != null ? `${f(p.gyro_density_dps, 4)} °/s/√Hz · ${f(p.acc_density_ug, 0)} µg/√Hz` : '–'],
+  ];
+  if (p.model) rows.push([L('Mô hình', 'Model'), p.model]);
+  $('#paramTable').innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
+  $('#stamp').textContent = L(`Dữ liệu trang: ${CAT.built}, commit ${CAT.commit}. Điểm lấy từ CSV của bộ chấm.`, `Page data: ${CAT.built}, commit ${CAT.commit}. Scores from the scorer CSVs.`);
+}
+function renderKpis(){
+  const sc = S.item.scores || {}, ms = ['B0', 'B1', 'RPM-Notch', 'RPM-Notch-degraded'].filter(m => sc[m] && sc[m].gyro);
+  const pass = ms.filter(m => sc[m].gyro.gate && m !== 'RPM-Notch-degraded');
+  const best = pass.length ? pass.reduce((a, b) => sc[a].gyro.M1 <= sc[b].gyro.M1 ? a : b) : null;
+  const f = (v, d) => v == null ? 'n/a' : (+v).toFixed(d).replace('-', '−');
+  $('#kpis').innerHTML = ms.map(m => { const g = sc[m].gyro;
+    return `<div class="kpi ${m === best ? 'best' : ''} ${m === S.method ? 'sel' : ''}" data-m="${m}"><h4 style="color:${COL[m]}">${MNAME[m]}</h4>
+      <div class="m"><span>M1 °/s</span><b>${f(g.M1, 3)}</b></div><div class="m"><span>M2 ms</span><b>${f(g.M2, 2)}</b></div>
+      <div class="m"><span>M3 dB</span><b>${f(g.M3, 1)}</b></div>
+      <div style="margin-top:4px"><span class="gate ${g.gate ? 'ok' : 'no'}">${g.gate ? L('QUA CỔNG', 'PASSES GATE') : L('TRƯỢT CỔNG', 'FAILS GATE')}</span></div></div>`; }).join('')
+    || `<p class="note">${L('Không có điểm cho bộ này.', 'No scores for this dataset.')}</p>`;
+  document.querySelectorAll('.kpi').forEach(k => k.onclick = () => setMethod(k.dataset.m));
+  $('#algoDesc').innerHTML = ALGO[S.method];
+  const A = sc[S.method] && sc[S.method].gyro, B = ALL.includes(S.ref) && sc[S.ref] && sc[S.ref].gyro;
+  const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+  $('#kpiNote').innerHTML = (A && B ? `<span style="font-size:1.15em;color:var(--ink)"><b>${SHORT[S.method]} so với ${SHORT[S.ref]}:</b> M1 <b style="color:${A.M1 <= B.M1 ? 'var(--ok)' : 'var(--bad)'}">${sgn(Math.round(100 * (A.M1 / B.M1 - 1)))} %</b> · M2 <b>${A.M2 == null || B.M2 == null ? 'n/a' : sgn(+(A.M2 - B.M2).toFixed(2)) + ' ms'}</b> · M3 <b>${sgn(+(A.M3 - B.M3).toFixed(1))} dB</b></span><br>`.replace('so với', L('so với', 'vs')) : '')
+    + L('Gyro. Cổng: M2 ≤ 3 ms và M3 ≤ M3 của B1; nền xanh = M1 thấp nhất trong các phương pháp qua cổng; viền đậm = thuật toán đang chọn (bấm vào thẻ để chọn).', 'Gyro. Gate: M2 ≤ 3 ms and M3 ≤ M3 of B1; blue = lowest M1 among methods that pass; dark frame = selected algorithm (click a card).');
+}
+
+/* ---------------- canvas helpers ---------------- */
+function ctxOf(cv){
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)){ cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, r.width, r.height);
+  return [c, r.width, r.height];
+}
+const FONT = () => `${Math.round(parseFloat(getComputedStyle(document.body).fontSize) * 0.78)}px system-ui,Segoe UI,sans-serif`;
+function axes(c, W, H, pad, xr, yr, opt = {}){
+  const X = v => pad.l + (opt.xlog ? Math.log10(v / xr[0]) / Math.log10(xr[1] / xr[0]) : (v - xr[0]) / (xr[1] - xr[0])) * (W - pad.l - pad.r);
+  const Y = v => H - pad.b - (v - yr[0]) / (yr[1] - yr[0]) * (H - pad.t - pad.b);
+  c.font = FONT(); c.fillStyle = '#4A5A70'; c.strokeStyle = '#E3E8EF'; c.lineWidth = 1;
+  for (const v of opt.yt || []){ c.beginPath(); c.moveTo(pad.l, Y(v)); c.lineTo(W - pad.r, Y(v)); c.stroke(); c.textAlign = 'right'; c.fillText(opt.yf ? opt.yf(v) : v, pad.l - 5, Y(v) + 4); }
+  for (const v of opt.xt || []){ c.textAlign = 'center'; c.fillText(opt.xf ? opt.xf(v) : v, X(v), H - pad.b + 15); }
+  c.strokeStyle = '#13233A'; c.beginPath(); c.moveTo(pad.l, pad.t); c.lineTo(pad.l, H - pad.b); c.lineTo(W - pad.r, H - pad.b); c.stroke();
+  if (opt.xl){ c.textAlign = 'right'; c.fillText(opt.xl, W - pad.r, H - 3); }
+  if (opt.yl){ c.textAlign = 'left'; c.fillText(opt.yl, pad.l + 4, pad.t + 10); }
+  return [X, Y];
+}
+function ticks(lo, hi, n = 5){
+  const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), st = [1, 2, 5, 10].map(k => k * mag).find(s => s >= step0);
+  const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(10)); return out;
+}
+function line(c, X, Y, xs, ys, col, w = 1.6, dash){
+  c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.beginPath();
+  for (let i = 0; i < ys.length; i++){ const x = X(xs(i)), y = Y(ys[i]); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.stroke(); c.setLineDash([]);
+}
+function key(box, items){ box.innerHTML = items.map(([col, lab, dash]) => `<span><i style="background:${dash ? 'repeating-linear-gradient(90deg,' + col + ' 0 4px,transparent 4px 7px)' : col}"></i>${lab}</span>`).join(''); }
+const tIdx = (t, hz, n) => Math.max(0, Math.min(n - 1, Math.round(t * hz)));
+const at = (a, x) => { x = Math.max(0, Math.min(a.length - 1, x)); const i = Math.floor(x), j = Math.min(a.length - 1, i + 1), f = x - i; return a[i] * (1 - f) + a[j] * f; };   // linear interpolation at fractional index
+function panel(c, x, y, w, h){ c.fillStyle = 'rgba(255,255,255,.9)'; c.strokeStyle = 'rgba(19,35,58,.15)'; c.lineWidth = 1; c.beginPath(); c.roundRect(x, y, w, h, 10); c.fill(); c.stroke(); }
+const fold = (f, fs) => Math.abs(f - Math.round(f / fs) * fs);
+
+/* ---------------- 3D view ---------------- */
+function rotq(q, v){            // body -> world, q = [w, x, y, z]
+  const [w, x, y, z] = q, [a, b, c] = v;
+  return [(1 - 2 * (y * y + z * z)) * a + 2 * (x * y - w * z) * b + 2 * (x * z + w * y) * c,
+          2 * (x * y + w * z) * a + (1 - 2 * (x * x + z * z)) * b + 2 * (y * z - w * x) * c,
+          2 * (x * z - w * y) * a + 2 * (y * z + w * x) * b + (1 - 2 * (x * x + y * y)) * c];
+}
+function euler(q){ const [w, x, y, z] = q;
+  return [Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)), Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x)))), Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))].map(v => v * 180 / Math.PI); }
+function hzColor(h){ const u = Math.max(0, Math.min(1, (h - 50) / 400)); return `hsl(${220 - 220 * u},75%,${48 + 6 * u}%)`; }
+function drawView(){
+  const D = S.D; if (!D) return;
+  const [c, W, H] = ctxOf($('#view'));
+  const fz = parseFloat(getComputedStyle(document.body).fontSize) * Math.min(1, W / 1350), F = (k, b = '') => `${b}${Math.round(fz * k)}px system-ui,Segoe UI,sans-serif`;
+  const stripH = D.pe ? Math.round(H * 0.25) : 0;
+  const cx = (D.lo[0] + D.hi[0]) / 2, cy = (D.lo[1] + D.hi[1]) / 2, cz = D.lo[2];
+  const sc = Math.min(W * 0.55, H - stripH) / (D.ext * 1.45) * S.zoom, ca = Math.cos(S.az), sa = Math.sin(S.az), ce = Math.cos(S.el), se = Math.sin(S.el);
+  const oy = (H - stripH) * 0.6;
+  const P = (x, y, z) => { const X = x - cx, Y = y - cy, Z = z - cz; const u = ca * X - sa * Y, v = sa * X + ca * Y; return [W / 2 - u * sc, oy - (Z * ce - v * se) * sc, v * ce + Z * se]; };
+  // ground grid
+  const g = Math.max(0.5, Math.pow(10, Math.floor(Math.log10(D.ext))) / 2), R = D.ext * 0.8;
+  c.strokeStyle = '#CBD5E2'; c.lineWidth = 1;
+  for (let k = -Math.ceil(R / g); k <= Math.ceil(R / g); k++){
+    let a = P(cx + k * g, cy - R, cz), b = P(cx + k * g, cy + R, cz); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+    a = P(cx - R, cy + k * g, cz); b = P(cx + R, cy + k * g, cz); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
+  // trajectory: whole path faint, last 4 s solid, shadow on the ground
+  const x0 = S.t * D.th, i0 = tIdx(S.t, D.th, D.n);
+  c.lineWidth = 1.5; c.strokeStyle = 'rgba(19,35,58,.10)'; c.beginPath();
+  for (let i = 0; i < D.n; i += 2){ const a = P(D.p[0][i], D.p[1][i], cz); i ? c.lineTo(a[0], a[1]) : c.moveTo(a[0], a[1]); } c.stroke();
+  c.strokeStyle = 'rgba(37,125,224,.25)'; c.beginPath();
+  for (let i = 0; i < D.n; i += 2){ const a = P(D.p[0][i], D.p[1][i], D.p[2][i]); i ? c.lineTo(a[0], a[1]) : c.moveTo(a[0], a[1]); } c.stroke();
+  const pos = [at(D.p[0], x0), at(D.p[1], x0), at(D.p[2], x0)];
+  c.strokeStyle = '#257DE0'; c.lineWidth = 2.5; c.beginPath(); let st = true;
+  for (let i = Math.max(0, i0 - Math.round(4 * D.th)); i < Math.min(D.n, x0); i++){ const a = P(D.p[0][i], D.p[1][i], D.p[2][i]); st ? c.moveTo(a[0], a[1]) : c.lineTo(a[0], a[1]); st = false; }
+  if (!st){ const a = P(...pos); c.lineTo(a[0], a[1]); } c.stroke();
+  // drone, interpolated between the 20 Hz samples so slow motion stays smooth
+  const qa = [0, 1, 2, 3].map(k => D.q[k][Math.min(D.n - 1, Math.floor(x0))]), qb = [0, 1, 2, 3].map(k => D.q[k][Math.min(D.n - 1, Math.floor(x0) + 1)]);
+  const fr = x0 - Math.floor(x0), sg = qa.reduce((s, v, k) => s + v * qb[k], 0) < 0 ? -1 : 1;
+  let q = qa.map((v, k) => v * (1 - fr) + sg * qb[k] * fr); const qn = Math.hypot(...q); q = q.map(v => v / qn);
+  const mot = D.mot.map(m => at(m, x0)), gt = D.gt.map(a => at(a, x0)), alpha = at(D.alpha, x0);
+  const arm = Math.max(0.18, D.ext * 0.16), rr = arm * 0.55;
+  const W2 = v => { const r = rotq(q, v); return P(pos[0] + r[0], pos[1] + r[1], pos[2] + r[2]); };
+  const sh = P(pos[0], pos[1], cz); c.fillStyle = 'rgba(19,35,58,.12)'; c.beginPath(); c.ellipse(sh[0], sh[1], arm * sc * 1.3, arm * sc * 0.5, 0, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(19,35,58,.25)'; c.setLineDash([3, 4]); const top = P(...pos); c.beginPath(); c.moveTo(sh[0], sh[1]); c.lineTo(top[0], top[1]); c.stroke(); c.setLineDash([]);
+  const d = arm / Math.SQRT2, motors = [[d, d], [d, -d], [-d, -d], [-d, d]];     // FL, FR, RR, RL in body FLU
+  const parts = motors.map((m, k) => { const ctr = W2([m[0], m[1], 0]); return {k, ctr, z:ctr[2]}; }).sort((a, b) => a.z - b.z);
+  const hub = W2([0, 0, 0]);
+  for (const pr of parts){
+    const m = motors[pr.k], hz = mot[pr.k];
+    c.strokeStyle = '#13233A'; c.lineWidth = 5; c.beginPath(); c.moveTo(hub[0], hub[1]); c.lineTo(pr.ctr[0], pr.ctr[1]); c.stroke();
+    c.fillStyle = hzColor(hz).replace('hsl', 'hsla').replace(')', ',.35)'); c.strokeStyle = hzColor(hz); c.lineWidth = 2; c.beginPath();
+    for (let j = 0; j <= 24; j++){ const a = j / 24 * 2 * Math.PI, p = W2([m[0] + rr * Math.cos(a), m[1] + rr * Math.sin(a), 0.01]); j ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }
+    c.fill(); c.stroke();
+    const spin = (S.t * hz * 0.02 * (pr.k % 2 ? -1 : 1)) % 1 * 2 * Math.PI;      // slowed-down blade for the eye
+    for (const s of [0, Math.PI]){ const p1 = W2([m[0] + rr * 0.9 * Math.cos(spin + s), m[1] + rr * 0.9 * Math.sin(spin + s), 0.012]); c.strokeStyle = hzColor(hz); c.lineWidth = 3; c.beginPath(); c.moveTo(pr.ctr[0], pr.ctr[1]); c.lineTo(p1[0], p1[1]); c.stroke(); }
+  }
+  const nose = W2([arm * 1.25, 0, 0]); c.strokeStyle = '#B3261E'; c.lineWidth = 3; c.beginPath(); c.moveTo(hub[0], hub[1]); c.lineTo(nose[0], nose[1]); c.stroke();
+  c.fillStyle = '#13233A'; c.beginPath(); c.arc(hub[0], hub[1], 6, 0, 7); c.fill();
+  c.font = F(0.78); c.fillStyle = '#B3261E'; c.textAlign = 'center'; c.fillText(L('mũi', 'nose'), nose[0], nose[1] - 6);
+  // motor speed next to each rotor
+  c.font = F(0.8, '700 ');
+  for (const pr of parts){ const m = motors[pr.k], lp = W2([m[0] * 1.75, m[1] * 1.75, 0]), txt = `${mot[pr.k].toFixed(0)} Hz`, w = c.measureText(txt).width + 10;
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.roundRect(lp[0] - w / 2, lp[1] - fz * 0.62, w, fz * 1.2, 5); c.fill();
+    c.fillStyle = hzColor(mot[pr.k]); c.fillText(txt, lp[0], lp[1] + fz * 0.3); }
+  c.textAlign = 'left'; c.font = F(0.72); c.fillStyle = '#8A94A6'; c.fillText(L(`lưới ${g} m · trục z hướng lên · số cạnh cánh quạt: tốc độ động cơ`, `grid ${g} m · z up · numbers at the rotors: motor speed`), 12, H - stripH - 10);
+
+  // ---- overlay 1: flight now (top left)
+  const [roll, pitch] = euler(q), j1 = Math.min(D.n - 1, i0 + 1), j0 = Math.max(0, i0 - 1);
+  const sp = Math.hypot(D.p[0][j1] - D.p[0][j0], D.p[1][j1] - D.p[1][j0], D.p[2][j1] - D.p[2][j0]) * D.th / Math.max(1, j1 - j0);
+  const rows1 = [[L('Thời điểm', 'Time'), `${S.t.toFixed(2)} s`], [L('Độ cao', 'Height'), `${(pos[2] - D.lo[2]).toFixed(2)} m`], [L('Tốc độ bay', 'Speed'), `${sp.toFixed(2)} m/s`],
+    ['Roll / pitch', `${roll.toFixed(0)}° / ${pitch.toFixed(0)}°`], [L('Tốc độ xoay thật', 'True rotation'), `${Math.round(Math.hypot(...gt))} °/s`],
+    [L('Động cơ (TB)', 'Motors (mean)'), `${(mot.reduce((a, b) => a + b) / 4).toFixed(0)} Hz`], [L('α RPM-Notch', 'RPM-Notch α'), alpha.toFixed(2)]];
+  const lh = fz * 1.45, w1 = fz * 15.5, h1 = lh * (rows1.length + 1) + 8;
+  panel(c, 12, 12, w1, h1);
+  c.font = F(0.82, '700 '); c.fillStyle = '#0B4A8F'; c.fillText(L('Chuyến bay lúc này', 'Flight now'), 24, 12 + lh * 0.85);
+  rows1.forEach(([k, v], i) => { const y = 12 + lh * (i + 1.85); c.font = F(0.8); c.fillStyle = '#4A5A70'; c.textAlign = 'left'; c.fillText(k, 24, y);
+    c.font = F(0.92, '700 '); c.fillStyle = '#13233A'; c.textAlign = 'right'; c.fillText(v, 12 + w1 - 12, y); });
+  c.textAlign = 'left';
+  if (!D.pe) return;
+
+  // ---- overlay 2: algorithms now (top right)
+  const xb = S.t * D.eh - 0.5, ms = cmpList(), ref = S.ref !== 'none' && S.ref !== 'all' ? S.ref : null;
+  const runM1 = k => { const i = Math.max(0, Math.min(D.cum[k].length - 1, Math.floor(xb))), n = i - D.tb + 1; return n > 0 ? Math.sqrt(D.cum[k][i] / n) : NaN; };
+  const now = ms.map(m => ({m, e:at(D.pe[MI[m]], xb), v:at(D.vib[MI[m]], xb), run:runM1(MI[m])}));
+  const ok = v => Number.isFinite(v), fx = v => !ok(v) ? '–' : v < 10 ? v.toFixed(2) : v.toFixed(1);
+  const w2 = fz * 21, rowH = fz * 2.9, h2 = fz * 3.1 + rowH * now.length + (ref ? fz * 2.4 : fz * 0.6), x2 = W - w2 - 12;
+  panel(c, x2, 12, w2, h2);
+  c.font = F(0.82, '700 '); c.fillStyle = '#0B4A8F'; c.fillText(ref ? `${SHORT[S.method]}  vs  ${SHORT[ref]}` : L('Thuật toán lúc này', 'Algorithms now'), x2 + 12, 12 + fz * 1.25);
+  c.font = F(0.7); c.fillStyle = '#6B7A90';
+  c.fillText(L('sai số chấm điểm ≤80 Hz', 'scored error ≤80 Hz'), x2 + 12, 12 + fz * 2.3);
+  c.fillText(L('rung còn lại >80 Hz · °/s', 'vibration left >80 Hz · °/s'), x2 + 12 + w2 * 0.3 + fz * 3.6, 12 + fz * 2.3);
+  const emax = Math.max(...now.map(o => ok(o.e) ? o.e : 0), 1e-6), vmax = Math.max(...now.map(o => o.v), 1e-6), bw = w2 * 0.3;
+  now.forEach((o, i) => {
+    const y = 12 + fz * 3.1 + rowH * i;
+    c.font = F(0.82, '700 '); c.fillStyle = INK(o.m); c.textAlign = 'left'; c.fillText(SHORT[o.m] + (i === 0 && ms.length > 1 ? ' (A)' : ''), x2 + 12, y + fz * 0.8);
+    c.font = F(0.7); c.fillStyle = '#6B7A90'; c.textAlign = 'right'; c.fillText(L('TB từ đầu ', 'mean so far ') + (isNaN(o.run) ? '–' : o.run.toFixed(3)), x2 + w2 - 12, y + fz * 0.8);
+    for (const [j, val, mx, lab] of [[0, o.e, emax, L('sai số', 'error')], [1, o.v, vmax, L('rung', 'vib.')]]){
+      const bx = x2 + 12 + j * (bw + fz * 3.6), by = y + fz * 1.25;
+      c.fillStyle = '#EEF2F7'; c.fillRect(bx, by, bw, fz * 0.75);
+      c.fillStyle = COL[o.m]; if (ok(val)) c.fillRect(bx, by, bw * Math.min(1, val / mx), fz * 0.75);
+      c.font = F(0.74, '700 '); c.fillStyle = '#13233A'; c.textAlign = 'left'; c.fillText(fx(val), bx + bw + 5, by + fz * 0.7); }
+  });
+  if (ref){
+    const a = now[0], b = now[1], y = 12 + fz * 3.1 + rowH * 2 + fz * 0.4, pc = (u, v) => Math.round(100 * (u / v - 1));
+    c.font = F(0.8, '700 '); c.textAlign = 'left';
+    const pe = pc(a.e, b.e), pr = pc(a.run, b.run);
+    const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+    if (ok(pe)){ c.fillStyle = pe <= 0 ? '#1E6B2C' : '#B3261E'; c.fillText(L(`Lúc này: ${sg(pe)} %`, `Now: ${sg(pe)} %`), x2 + 12, y + fz * 0.9); }
+    if (ok(pr)){ c.fillStyle = pr <= 0 ? '#1E6B2C' : '#B3261E'; c.textAlign = 'right'; c.fillText(L(`Từ đầu (→ M1): ${sg(pr)} %`, `So far (→ M1): ${sg(pr)} %`), x2 + w2 - 12, y + fz * 0.9); }
+    c.textAlign = 'left';
+  }
+
+  // ---- overlay 3: scored error over time, a 6 s strip that scrolls with the cursor (bottom)
+  const sx = 12, sy = H - stripH + 6, sw = W - 24, sh2 = stripH - 14, t0 = S.t - 4.5, t1 = S.t + 1.5;
+  panel(c, sx, sy, sw, sh2); c.save(); c.beginPath(); c.rect(sx, sy, sw, sh2); c.clip();
+  const pl = sx + fz * 3, pr2 = sx + sw - 12, pt = sy + fz * 1.6, pb = sy + sh2 - fz * 1.2;
+  const bi = t => t * D.eh - 0.5, X = t => pl + (t - t0) / (t1 - t0) * (pr2 - pl);
+  // Vertices sit on the 50 ms blocks (integer index), never on the cursor, so the curve keeps its shape while it scrolls.
+  // Scale: peaks inside the window count fully; within 1.5 s outside it their weight fades to 0, so the axis glides instead of jumping.
+  const k0 = Math.max(0, Math.floor(bi(t0))), k1 = Math.min(D.pe[0].length - 1, Math.ceil(bi(t1))), XI = i => X((i + 0.5) / D.eh);
+  let top2 = 1e-6; for (const m of ms){ const a = D.pe[MI[m]], g = Math.ceil(1.5 * D.eh);
+    for (let i = Math.max(0, k0 - g); i <= Math.min(a.length - 1, k1 + g); i++) if (ok(a[i])){ const t = (i + 0.5) / D.eh; top2 = Math.max(top2, a[i] * Math.max(0, 1 - Math.max(t0 - t, t - t1, 0) / 1.5)); } }
+  top2 *= 1.15; const Y = v => pb - v / top2 * (pb - pt);
+  c.font = F(0.78, '700 '); c.fillStyle = '#0B4A8F';
+  c.fillText(L('Sai số chấm điểm theo thời gian (°/s, gộp 3 trục; trung bình bình phương cả chuyến = M1²)', 'Scored error over time (°/s, 3 axes pooled; its mean square over the flight = M1²)') + (ref ? L(' · xanh lá: A tốt hơn B · đỏ: B tốt hơn', ' · green: A better · red: B better') : ''), sx + 12, sy + fz * 1.1);
+  c.font = F(0.68); c.fillStyle = '#6B7A90'; c.textAlign = 'right';
+  for (const v of ticks(0, top2, 3)){ const y = Y(v); if (y < pt - 2) continue; c.fillText(v + '', pl - 5, y + 4); c.strokeStyle = '#EEF2F7'; c.lineWidth = 1; c.beginPath(); c.moveTo(pl, y); c.lineTo(pr2, y); c.stroke(); }
+  c.textAlign = 'center';
+  for (let s = Math.ceil(t0); s <= t1; s++) if (s >= 0 && s <= D.dur) c.fillText(s + ' s', X(s), pb + fz * 0.95);
+  c.save(); c.beginPath(); c.rect(pl, pt - 4, pr2 - pl, pb - pt + 6); c.clip();
+  if (ref){                                           // shade between the curves, split where they cross; one path per colour (no seams)
+    const A = D.pe[MI[S.method]], B = D.pe[MI[ref]], good = new Path2D(), bad = new Path2D();
+    const quad = (p, x1, a1, b1, x2, a2, b2) => { p.moveTo(x1, Y(a1)); p.lineTo(x2, Y(a2)); p.lineTo(x2, Y(b2)); p.lineTo(x1, Y(b1)); p.closePath(); };
+    for (let i = k0; i < k1; i++){ const a1 = A[i], b1 = B[i], a2 = A[i + 1], b2 = B[i + 1]; if (!ok(a1 + b1 + a2 + b2)) continue;
+      const d1 = a1 - b1, d2 = a2 - b2, x1 = XI(i), x2 = XI(i + 1);
+      if (d1 * d2 < 0){ const f = d1 / (d1 - d2), xm = x1 + f * (x2 - x1), ym = a1 + f * (a2 - a1); quad(d1 < 0 ? good : bad, x1, a1, b1, xm, ym, ym); quad(d2 < 0 ? good : bad, xm, ym, ym, x2, a2, b2); }
+      else quad(d1 + d2 <= 0 ? good : bad, x1, a1, b1, x2, a2, b2); }
+    c.fillStyle = 'rgba(46,158,91,.28)'; c.fill(good); c.fillStyle = 'rgba(179,38,30,.25)'; c.fill(bad);
+  }
+  for (const m of [...ms].reverse()){ const a = D.pe[MI[m]]; c.strokeStyle = COL[m]; c.lineWidth = m === S.method ? 2.8 : 2; c.lineJoin = 'round'; c.setLineDash(m === 'RPM-Notch-degraded' ? [6, 4] : []);
+    c.beginPath(); let f = true; for (let i = k0; i <= k1; i++){ if (!ok(a[i])){ f = true; continue; } f ? c.moveTo(XI(i), Y(a[i])) : c.lineTo(XI(i), Y(a[i])); f = false; } c.stroke(); }
+  c.restore();
+  c.setLineDash([]); c.strokeStyle = '#B3261E'; c.lineWidth = 2; c.beginPath(); c.moveTo(X(S.t), pt - 4); c.lineTo(X(S.t), pb); c.stroke();
+  c.textAlign = 'left'; c.restore();
+}
+
+/* ---------------- charts ---------------- */
+const AXN = ['x', 'y', 'z'];
+function drawMot(){
+  const D = S.D; if (!D) return;
+  const [c, W, H] = ctxOf($('#chMot')), pad = {l:44, r:36, t:8, b:22};
+  let hi = 0; for (const m of D.mot) for (const v of m) hi = Math.max(hi, v);
+  const [X, Y] = axes(c, W, H, pad, [0, D.dur], [0, hi * 1.08], {yt:ticks(0, hi * 1.08, 3), xt:ticks(0, D.dur, 6), xf:v => v + ' s', yf:v => v + ''});
+  D.mot.forEach((m, k) => line(c, X, Y, i => i / D.th, m, MOTCOL[k], 1.4));
+  const YA = v => H - pad.b - v * (H - pad.t - pad.b);
+  c.strokeStyle = '#13233A'; c.lineWidth = 1.8; c.setLineDash([4, 3]); c.beginPath();
+  for (let i = 0; i < D.n; i++){ const x = X(i / D.th), y = YA(D.alpha[i]); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); c.setLineDash([]);
+  c.fillStyle = '#4A5A70'; c.textAlign = 'left'; c.fillText('α 1', W - pad.r + 4, pad.t + 8); c.fillText('α 0', W - pad.r + 4, H - pad.b);
+  cursor(c, X(S.t), pad, H);
+}
+function cursor(c, x, pad, H){ c.strokeStyle = '#B3261E'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, pad.t); c.lineTo(x, H - pad.b); c.stroke(); }
+function nearestWin(){ const w = S.D.wins; let b = 0; for (let i = 1; i < w.length; i++) if (Math.abs(w[i].t0 + 0.05 - S.t) < Math.abs(w[b].t0 + 0.05 - S.t)) b = i; return w[b]; }
+function drawZoom(){
+  const D = S.D; if (!D || !D.wins.length) return;
+  const w = nearestWin(), a = S.axis, n = w.d[0].length, fs = D.fs, col = {B1:6, 'RPM-Notch':9, 'RPM-Notch-degraded':12};
+  const sig = [];
+  if (showMeas()) sig.push(['meas', w.d[3 + a]]);
+  for (const m of shownFilters()) if (w.d[col[m] + a]) sig.push([m, w.d[col[m] + a]]);
+  if (S.showTrue) sig.push(['true', w.d[a]]);
+  let lo = 1e9, hi = -1e9; for (const [, y] of sig) for (const v of y){ lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!sig.length){ lo = -1; hi = 1; } const m = (hi - lo) * 0.08 || 1;
+  const [c, W, H] = ctxOf($('#chZoom')), pad = {l:52, r:10, t:10, b:24};
+  const [X, Y] = axes(c, W, H, pad, [0, n / fs * 1000], [lo - m, hi + m], {yt:ticks(lo - m, hi + m, 5), xt:ticks(0, n / fs * 1000, 5), xf:v => v + ' ms', yl:'°/s'});
+  for (const [k, y] of sig) line(c, X, Y, i => i / fs * 1000, y, COL[k], k === 'meas' ? 1.2 : k === 'true' ? 2.6 : 2.2, k === 'RPM-Notch-degraded' ? [6, 4] : null);
+  {                                                   // error panel: output minus true, same window
+    const ek = [...(showMeas() && (S.method === 'B0' || S.ref === 'B0' || S.ref === 'all') ? [['meas', w.d[3 + a]]] : []), ...shownFilters().filter(m => w.d[col[m] + a]).map(m => [m, w.d[col[m] + a]])];
+    const es = ek.map(([k, y]) => [k, y.map((v, i) => v - w.d[a][i])]);
+    let e = 1e-6; for (const [, y] of es) for (const v of y) e = Math.max(e, Math.abs(v)); e *= 1.1;
+    const [c2, W2, H2] = ctxOf($('#chZoomErr'));
+    const [X2, Y2] = axes(c2, W2, H2, pad, [0, n / fs * 1000], [-e, e], {yt:ticks(-e, e, 4), xt:ticks(0, n / fs * 1000, 5), xf:v => v + ' ms', yl:'°/s'});
+    c2.strokeStyle = '#13233A'; c2.lineWidth = 1; c2.beginPath(); c2.moveTo(X2(0), Y2(0)); c2.lineTo(X2(n / fs * 1000), Y2(0)); c2.stroke();
+    for (const [k, y] of es) line(c2, X2, Y2, i => i / fs * 1000, y, COL[k], k === S.method ? 2.4 : 1.6, k === 'RPM-Notch-degraded' ? [6, 4] : null);
+    key($('#zoomErrKey'), [[ '#13233A', L('<b>Sai số = đầu ra − thật</b> (0 là hoàn hảo):', '<b>Error = output − true</b> (0 is perfect):')], ...es.map(([k]) => [COL[k], k === 'meas' ? 'B0' : MNAME[k], k === 'RPM-Notch-degraded'])]);
+  }
+  $('#zoomTitle').innerHTML = L(`Cận cảnh 0.1 s quanh t = ${(w.t0 + 0.05).toFixed(1)} s · gyro ${AXN[a]}`, `Close-up 0.1 s at t = ${(w.t0 + 0.05).toFixed(1)} s · gyro ${AXN[a]}`);
+  $('#zoomNote').textContent = L('Tín hiệu ở tốc độ lấy mẫu đầy đủ. Đây là ảnh chụp: trang lưu một cửa sổ 0.1 s mỗi 3 s và hiện cửa sổ gần thời điểm đang xem nhất. Sai số còn gồm cả rung trên 80 Hz (phần chấm điểm M1 chỉ tính dưới 80 Hz).', 'Full-rate signals. This is a snapshot: the page stores one 0.1 s window every 3 s and shows the nearest one. The error here still contains vibration above 80 Hz (M1 counts only below 80 Hz).');
+}
+function drawEnv(){
+  const D = S.D; if (!D) return;
+  const a = S.axis, E = D.env, n = E[0].length, eh = D.eh;
+  const off = {B1:6, 'RPM-Notch':12, 'RPM-Notch-degraded':18};
+  const bands = [...(showMeas() ? [['meas', E[a], E[3 + a]]] : []), ...shownFilters().filter(k => E[off[k] + a]).map(k => [k, E[off[k] + a], E[off[k] + 3 + a]])];
+  let lo = 1e9, hi = -1e9; for (const [, mn, mx] of bands) for (let i = 0; i < n; i++){ lo = Math.min(lo, mn[i]); hi = Math.max(hi, mx[i]); }
+  if (S.showTrue) for (const v of D.gt[a]){ lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (lo > hi){ lo = -1; hi = 1; } const m = (hi - lo) * 0.06 || 1;
+  const [c, W, H] = ctxOf($('#chEnv')), pad = {l:52, r:10, t:10, b:24};
+  const [X, Y] = axes(c, W, H, pad, [0, D.dur], [lo - m, hi + m], {yt:ticks(lo - m, hi + m, 5), xt:ticks(0, D.dur, 6), xf:v => v + ' s', yl:'°/s'});
+  const alpha = {meas:'.55', B1:'.45', 'RPM-Notch':'.6', 'RPM-Notch-degraded':'.45'};
+  for (const [k, mn, mx] of bands){
+    const col = COL[k], rgb = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)).join(',');
+    c.fillStyle = `rgba(${rgb},${alpha[k]})`; c.beginPath();
+    for (let i = 0; i < n; i++) i ? c.lineTo(X(i / eh), Y(mx[i])) : c.moveTo(X(0), Y(mx[0]));
+    for (let i = n - 1; i >= 0; i--) c.lineTo(X(i / eh), Y(mn[i]));
+    c.closePath(); c.fill();
+  }
+  if (S.showTrue) line(c, X, Y, i => i / D.th, D.gt[a], COL.true, S.ref === 'all' ? 1.2 : 2);
+  const w = nearestWin(); c.fillStyle = 'rgba(179,38,30,.12)'; c.fillRect(X(w.t0), pad.t, Math.max(2, X(w.t0 + 0.1) - X(w.t0)), H - pad.t - pad.b);
+  cursor(c, X(S.t), pad, H);
+  $('#envTitle').innerHTML = L(`Cả chuyến bay · gyro ${AXN[a]}`, `Whole flight · gyro ${AXN[a]}`);
+  S.envX = [X, pad, W];
+}
+function prepSpec(){
+  const D = S.D; if (!D) return;
+  const sp = D.raw.spec, k = S.spec === 'meas' || S.method === 'B0' ? 'meas' : (sp[S.method] ? S.method : (S.method === 'RPM-Notch' && sp.notch ? 'notch' : 'meas'));
+  const u = decU8(sp[k]), nt = sp.t[2], nf = sp.f[1]; S.specKey = k;
+  const off = document.createElement('canvas'); off.width = nt; off.height = nf;
+  const oc = off.getContext('2d'), img = oc.createImageData(nt, nf);
+  for (let ti = 0; ti < nt; ti++) for (let fi = 0; fi < nf; fi++){
+    const v = u[ti * nf + fi] / 255, o = ((nf - 1 - fi) * nt + ti) * 4;
+    img.data[o] = 255 * Math.min(1, Math.max(0, 1.6 * v - 0.4)); img.data[o + 1] = 255 * Math.min(1, Math.max(0, 1.3 * v * v + 0.1 * v));
+    img.data[o + 2] = 255 * Math.min(1, Math.max(0, 0.55 + 0.6 * v - 1.4 * v * v + (v > 0.85 ? 2 * (v - 0.85) : 0))); img.data[o + 3] = 255; }
+  oc.putImageData(img, 0, 0); S.specImg = off;
+}
+function drawSpec(){
+  const D = S.D; if (!D || !S.specImg) return;
+  const sp = D.raw.spec, fmax = sp.f[0] * (sp.f[1] - 1), t0 = sp.t[0], dt = sp.t[1], nt = sp.t[2];
+  const [c, W, H] = ctxOf($('#chSpec')), pad = {l:52, r:10, t:10, b:24};
+  c.imageSmoothingEnabled = false;
+  const X = t => pad.l + t / D.dur * (W - pad.l - pad.r), Y = f => H - pad.b - f / fmax * (H - pad.t - pad.b);
+  c.drawImage(S.specImg, X(t0 - dt / 2), pad.t, X(t0 + (nt - 0.5) * dt) - X(t0 - dt / 2), H - pad.t - pad.b);
+  axes(c, W, H, pad, [0, D.dur], [0, fmax], {yt:ticks(0, fmax, 5), xt:ticks(0, D.dur, 6), xf:v => v + ' s', yf:v => v + '', yl:'Hz'});
+  c.setLineDash([2, 3]); c.lineWidth = 1;
+  for (const k of [1, 2, 3]) for (let m = 0; m < 4; m++){
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.beginPath(); let prev = null;
+    for (let i = 0; i < D.n; i += 2){ const f = fold(k * D.mot[m][i], D.fs), x = X(i / D.th), y = Y(f);
+      if (prev != null && Math.abs(f - prev) > fmax * 0.3) c.moveTo(x, y); else i ? c.lineTo(x, y) : c.moveTo(x, y); prev = f; }
+    c.stroke(); }
+  c.setLineDash([]); cursor(c, X(S.t), pad, H);
+  key($('#specKey'), [['#ffffff', L('rung mạnh = sáng', 'strong = bright')], ['rgba(255,255,255,.8)', L('động cơ ×1, ×2, ×3', 'motor ×1, ×2, ×3'), 1]]);
+}
+function drawPsd(){
+  const D = S.D; if (!D) return;
+  const ps = D.raw.psd, n = ps.n, f0 = ps.f0, f1 = ps.f1, fr = i => f0 * Math.pow(f1 / f0, i / (n - 1));
+  const set = ps[S.sens], keys = [...(S.showTrue ? ['true'] : []), ...(showMeas() ? ['meas'] : []), ...shownFilters()];
+  let lo = 1e9, hi = -1e9; for (const k of keys) for (const v of set[k]){ if (v > -12){ lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  lo = Math.max(lo, hi - 9);
+  const [c, W, H] = ctxOf($('#chPsd')), pad = {l:56, r:10, t:10, b:24};
+  const [X, Y] = axes(c, W, H, pad, [f0, f1], [Math.floor(lo), Math.ceil(hi)], {xlog:true, yt:ticks(Math.floor(lo), Math.ceil(hi), 5).filter(v => Number.isInteger(v)),
+    yf:v => `1e${v}`, xt:[2, 10, 30, 80, 200, 500, 1000].filter(v => v <= f1), xl:'Hz', yl:S.sens === 'gyro' ? '(°/s)²/Hz' : '(m/s²)²/Hz'});
+  c.fillStyle = 'rgba(46,158,91,.10)'; c.fillRect(X(f0), pad.t, X(80) - X(f0), H - pad.t - pad.b);
+  const i0 = tIdx(S.t, D.th, D.n);
+  for (let m = 0; m < 4; m++) for (const k of [1, 2, 3]){ const f = fold(k * D.mot[m][i0], D.fs); if (f > f0){ c.strokeStyle = 'rgba(224,96,28,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(X(f), pad.t); c.lineTo(X(f), H - pad.b); c.stroke(); } }
+  for (const k of keys) line(c, X, Y, fr, set[k].map(v => Math.max(v, Math.floor(lo))), COL[k], k === 'true' ? 2.4 : k === 'meas' ? 1.3 : 1.8, k === 'RPM-Notch-degraded' ? [5, 4] : null);
+  $('#psdTitle').innerHTML = L(`Phổ công suất (PSD) · ${S.sens === 'gyro' ? 'gyro' : 'accel'}`, `Power spectrum (PSD) · ${S.sens === 'gyro' ? 'gyro' : 'accel'}`);
+  key($('#psdKey'), keys.map(k => [COL[k], k === 'true' ? L('thật', 'true') : k === 'meas' ? L('đo được', 'measured') : MNAME[k], k === 'RPM-Notch-degraded']));
+}
+function renderStatic(){
+  if (!S.D) return;
+  $('#viewTitle').innerHTML = `${S.item.key.replace('baseline/', 'COMMON/')}`;
+  const ks = [...(S.showTrue ? [[COL.true, L('thật', 'true')]] : []), ...(showMeas() ? [[COL.meas, L('đo được = B0', 'measured = B0')]] : []), ...shownFilters().map(k => [COL[k], MNAME[k], k === 'RPM-Notch-degraded'])];
+  key($('#zoomKey'), ks); key($('#envKey'), ks);
+  key($('#motKey'), [...MOTNAME.map((n, k) => [MOTCOL[k], n]), ['#13233A', 'α (RPM-Notch)', 1]]);
+  frame();
+}
+function frame(){
+  if (!S.D) return;
+  drawView(); drawMot(); drawZoom(); drawEnv(); drawSpec(); drawPsd();
+  $('#tSlider').value = Math.round(S.t / S.D.dur * 1000);
+  $('#tRead').textContent = `${S.t.toFixed(2)} / ${S.D.dur.toFixed(1)} s`;
+}
+
+/* ---------------- interaction ---------------- */
+let last = null;
+function tick(ts){
+  if (S.playing && S.D){ if (last != null){ S.t += (ts - last) / 1000 * S.speed; if (S.t > S.D.dur) S.t = 0; } last = ts; frame(); }
+  else last = null;
+  requestAnimationFrame(tick);
+}
+$('#bestBtn').onclick = () => { if (S.D && S.D.best != null){ S.t = Math.max(0, S.D.best - 2); if (S.method !== 'RPM-Notch' || S.ref !== 'B1'){ S.method = 'RPM-Notch'; S.ref = 'B1'; renderControls(); renderKpis(); renderStatic(); } frame(); } };
+$('#playBtn').onclick = () => { S.playing = !S.playing; $('#playBtn').textContent = S.playing ? '❚❚' : '▶'; };
+$('#tSlider').oninput = e => { if (S.D){ S.t = e.target.value / 1000 * S.D.dur; frame(); } };
+$('#chEnv').onclick = e => { if (!S.envX) return; const [, pad, W] = S.envX, r = e.target.getBoundingClientRect(), x = e.clientX - r.left;
+  S.t = Math.max(0, Math.min(S.D.dur, (x - pad.l) / (W - pad.l - pad.r) * S.D.dur)); frame(); };
+(() => { const v = $('#view'); let drag = null;
+  v.onmousedown = e => { drag = [e.clientX, e.clientY, S.az, S.el]; v.style.cursor = 'grabbing'; };
+  window.addEventListener('mouseup', () => { drag = null; v.style.cursor = 'grab'; });
+  window.addEventListener('mousemove', e => { if (!drag) return; S.az = drag[2] - (e.clientX - drag[0]) * 0.008; S.el = Math.max(0.05, Math.min(1.45, drag[3] + (e.clientY - drag[1]) * 0.006)); if (!S.playing) drawView(); });
+  v.addEventListener('wheel', e => { e.preventDefault(); S.zoom = Math.max(0.4, Math.min(5, S.zoom * (e.deltaY < 0 ? 1.12 : 0.89))); if (!S.playing) drawView(); }, {passive:false}); })();
+window.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT'){ e.preventDefault(); $('#playBtn').click(); } });
+window.addEventListener('resize', () => frame());
+$('#langBtn').textContent = LANG === 'en' ? 'Tiếng Việt' : 'English';
+$('#langBtn').onclick = () => { localStorage.setItem('lang', LANG === 'en' ? 'vi' : 'en'); const u = new URLSearchParams(); if (document.body.classList.contains('present')) u.set('present', '1'); location.search = u.toString(); };
+$('#presentBtn').textContent = L('Chế độ trình chiếu', 'Presentation mode');
+if (new URLSearchParams(location.search).get('present')){ document.body.classList.add('present'); $('#presentBtn').classList.add('on'); }
+$('#presentBtn').onclick = () => { document.body.classList.toggle('present'); $('#presentBtn').classList.toggle('on'); setTimeout(frame, 50); };
+
+if (CAT){
+  const h = decodeURIComponent(location.hash.slice(1)), it = byId[h];      // #<dataset id> opens that dataset (bookmarks for a talk)
+  if (it){ S.src = it.source; S.sub = it.sub;
+    if (it.source === 'levels') S.sub = (LEVELS.find(l => l.sub === it.sub) || {}).id;
+    select(it.id); } else pickDefault();
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>

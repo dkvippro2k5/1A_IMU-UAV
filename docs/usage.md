@@ -56,7 +56,10 @@ The COMMON repository's tools also read the team data, for example:
 ```text
 python -m src.data_generator.export_compare   # data for the INSANE comparison page
 python artifacts/build_standalone.py          # bundle artifacts/*.html, open by double-click
+python web/build_flight_lab.py                # data of web/flight_lab.html (about 20 min, needs data/ incl. challenge)
 ```
+
+`web/flight_lab.html` is the presentation viewer: pick COMMON, a team case, a level L0–L4 or a challenge case and a maneuver, then watch the drone fly the trajectory (pose and motor speeds from the truth file) next to the gyro signals. Pick a main algorithm A and one to compare with (B0, B1, RPM-Notch, RPM-Notch with late noisy RPM, or all); the 3D view shows the flight values and, for A and B, the scored error (LP80 of output minus truth, whose mean square over the flight is M1 squared) and the vibration left above 80 Hz, as live bars and a scrolling 6 s strip. The choice also drives the close-up, the whole-flight bands, the spectrogram with the motor lines, the PSD, the generator parameters and the scorer's M1–M3 for that dataset. Filter outputs are recomputed with the committed code; scores are read from `artifacts/results/` and never recomputed. It opens from `file://` without a server or internet.
 
 ## Algorithm and evaluation
 
